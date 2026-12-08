@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "testcraft project profile (.qa/profile.json)",
+  "description": "Optional. Every field overrides what testcraft detects from the repository.",
+  "type": "object",
+  "properties": {
+    "framework": {"type": "string", "examples": ["pytest", "jest", "vitest", "playwright", "cypress", "junit", "testng", "go"]},
+    "language": {"type": "string", "examples": ["python", "typescript", "javascript", "java", "kotlin", "go"]},
+    "test_command": {"type": "string", "description": "Runs the whole suite.", "examples": ["pytest -q"]},
+    "single_test_command": {"type": "string", "description": "Runs one test. {path} and {name} are replaced.", "examples": ["pytest {path}::{name}"]},
+    "test_globs": {"type": "array", "items": {"type": "string"}, "description": "Which files are tests. ** spans directories.", "examples": [["tests/**/test_*.py"]]},
+    "guard": {
+      "type": "object",
+      "properties": {
+        "enabled": {"type": "boolean", "default": true},
+        "extra_block_patterns": {"type": "array", "items": {"type": "string", "format": "regex"}, "default": []},
+        "allow_patterns": {"type": "array", "items": {"type": "string", "format": "regex"}, "default": []}
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": true
+}
