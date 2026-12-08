@@ -1,5 +1,6 @@
 {
   "name": "testcraft",
+  "description": "testcraft: QA discipline skills and guard hooks for AI coding agents.",
   "owner": {
     "name": "Nael Marwan"
   },
