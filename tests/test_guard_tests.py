@@ -112,5 +112,68 @@ class ViolationsTest(unittest.TestCase):
         self.assertEqual(self.kinds("print('debug')", extra=[r"\bprint\("]), ["blocked pattern"])
 
 
+class CheckTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        (self.root / "pytest.ini").write_text("[pytest]\n", encoding="utf-8")
+        (self.root / "tests").mkdir()
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def run_check(self, tool, tool_input):
+        payload = {"hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": tool_input, "cwd": str(self.root)}
+        err = io.StringIO()
+        code = guard_tests.check(payload, err)
+        return code, err.getvalue()
+
+    def test_blocks_sleep_in_new_test_file(self):
+        path = self.root / "tests" / "test_cart.py"
+        code, err = self.run_check("Write", {"file_path": str(path), "content": "import time\n\ndef test_cart():\n    time.sleep(2)\n"})
+        self.assertEqual(code, 2)
+        self.assertIn("tests/test_cart.py:4", err)
+        self.assertIn("testcraft:no-sleep-no-retry", err)
+
+    def test_relative_file_path_is_resolved_against_cwd(self):
+        code, _ = self.run_check("Write", {"file_path": "tests/test_rel.py", "content": "time.sleep(1)\n"})
+        self.assertEqual(code, 2)
+
+    def test_ignores_non_test_file(self):
+        path = self.root / "app" / "cart.py"
+        code, err = self.run_check("Write", {"file_path": str(path), "content": "time.sleep(2)\n"})
+        self.assertEqual((code, err), (0, ""))
+
+    def test_existing_sleep_in_unchanged_line_does_not_block(self):
+        path = self.root / "tests" / "test_cart.py"
+        path.write_text("import time\n\ndef test_cart():\n    time.sleep(2)\n    assert True\n", encoding="utf-8")
+        code, _ = self.run_check("Edit", {"file_path": str(path), "old_string": "    assert True\n", "new_string": "    assert cart_total() == 3\n"})
+        self.assertEqual(code, 0)
+
+    def test_guard_disabled_by_profile(self):
+        (self.root / ".qa").mkdir()
+        (self.root / ".qa" / "profile.json").write_text(json.dumps({"guard": {"enabled": False}}), encoding="utf-8")
+        code, _ = self.run_check("Write", {"file_path": str(self.root / "tests" / "test_a.py"), "content": "time.sleep(1)\n"})
+        self.assertEqual(code, 0)
+
+    def test_unknown_stack_still_guards_common_test_names(self):
+        (self.root / "pytest.ini").unlink()
+        code, _ = self.run_check("Write", {"file_path": str(self.root / "tests" / "test_a.py"), "content": "time.sleep(1)\n"})
+        self.assertEqual(code, 2)
+
+    def test_ignores_other_tools(self):
+        code, _ = self.run_check("Bash", {"command": "sleep 5"})
+        self.assertEqual(code, 0)
+
+
+class MainTest(unittest.TestCase):
+    def test_malformed_input_fails_open(self):
+        err = io.StringIO()
+        with mock.patch.object(sys, "stdin", io.StringIO("not json")), redirect_stderr(err):
+            code = guard_tests.main()
+        self.assertEqual(code, 0)
+        self.assertIn("internal error", err.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()

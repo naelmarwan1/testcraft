@@ -6,13 +6,15 @@ Claude. Any internal error fails open (exit 0), so a testcraft bug never blocks 
 """
 from __future__ import annotations
 
+import json
+import os
 import re
 import sys
 from collections import Counter, namedtuple
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
-import detect_stack  # noqa: E402,F401  (used by check() in the next task)
+import detect_stack  # noqa: E402
 
 Violation = namedtuple("Violation", "lineno text kind skill needs_reason")
 
@@ -103,3 +105,55 @@ def violations(lines: list, extra_block_patterns: list, allow_patterns: list) ->
                 found.append(Violation(lineno, text.strip(), kind, skill, allow is not None))
                 break
     return found
+
+
+def _rel(path: Path, root: Path) -> str:
+    try:
+        return path.resolve().relative_to(root.resolve()).as_posix()
+    except ValueError:
+        return path.as_posix().lstrip("/")
+
+
+def _message(v: Violation, rel: str) -> str:
+    where = f"{rel}:{v.lineno}" if v.lineno else rel
+    msg = f"testcraft: {v.kind} added in {where} (`{v.text}`). Load testcraft:{v.skill} and fix the cause instead."
+    if v.needs_reason:
+        return msg + " The allow comment needs a reason: `testcraft: allow <reason>`."
+    return msg + " If it is intentional, add the comment `testcraft: allow <reason>` on the same line."
+
+
+def check(payload: dict, stderr) -> int:
+    """Return 2 (block) when the edit adds a blocked line to a test file, else 0."""
+    tool = payload.get("tool_name")
+    if tool not in ("Edit", "Write", "MultiEdit"):
+        return 0
+    tool_input = payload.get("tool_input") or {}
+    file_path = tool_input.get("file_path")
+    if not file_path:
+        return 0
+    root = Path(payload.get("cwd") or os.getcwd())
+    path = Path(file_path) if Path(file_path).is_absolute() else root / file_path
+    stack = detect_stack.detect(root)
+    guard = stack["guard"]
+    if not guard["enabled"]:
+        return 0
+    rel = _rel(path, root)
+    if not is_test_file(rel, stack["test_globs"] or detect_stack.ALL_TEST_GLOBS):
+        return 0
+    current = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else None
+    found = violations(added_lines(tool, tool_input, current), guard["extra_block_patterns"], guard["allow_patterns"])
+    for v in found:
+        print(_message(v, rel), file=stderr)
+    return 2 if found else 0
+
+
+def main() -> int:
+    try:
+        return check(json.load(sys.stdin), sys.stderr)
+    except Exception as exc:  # fail open: a testcraft bug must never block editing
+        print(f"testcraft guard: internal error, edit allowed ({exc!r})", file=sys.stderr)
+        return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
