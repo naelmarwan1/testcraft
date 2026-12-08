@@ -2,7 +2,7 @@
 """Normalize test failure messages into signatures and cluster failures by signature.
 
 Usage:
-  signatures.py --junit report.xml   parse a JUnit XML report
+  signatures.py --junit a.xml [b.xml ...]   parse one or more JUnit XML reports
   signatures.py failures.json        a JSON list of {"test": ..., "message": ...}
   signatures.py < failures.json      the same, from stdin
 Prints a JSON list of clusters {"signature", "count", "tests"}, largest first.
@@ -97,11 +97,11 @@ def parse_junit(path: str) -> list:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Cluster test failures by normalized signature.")
     parser.add_argument("failures", nargs="?", help="JSON file with a list of {test, message}")
-    parser.add_argument("--junit", help="JUnit XML report")
+    parser.add_argument("--junit", nargs="+", help="one or more JUnit XML reports")
     args = parser.parse_args(argv)
     try:
         if args.junit:
-            failures = parse_junit(args.junit)
+            failures = [f for path in args.junit for f in parse_junit(path)]
         elif args.failures:
             with open(args.failures, encoding="utf-8") as fh:
                 failures = json.load(fh)

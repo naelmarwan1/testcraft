@@ -32,6 +32,12 @@ class SessionStartTest(unittest.TestCase):
         out = json.loads(session_start.build_output(path))
         self.assertEqual(out["hookSpecificOutput"]["additionalContext"], "# Rules")
 
+    def test_plugin_root_placeholder_is_expanded(self):
+        path = self.dir / "SKILL.md"
+        path.write_text("---\nname: x\ndescription: y\n---\nRun ${CLAUDE_PLUGIN_ROOT}/lib/detect_stack.py\n", encoding="utf-8")
+        context = json.loads(session_start.build_output(path))["hookSpecificOutput"]["additionalContext"]
+        self.assertEqual(context, f"Run {session_start.PLUGIN_ROOT}/lib/detect_stack.py")
+
     def test_missing_file_outputs_nothing(self):
         self.assertIsNone(session_start.build_output(self.dir / "nope.md"))
 
