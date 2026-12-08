@@ -2,7 +2,7 @@
 
 QA discipline for AI coding agents. testcraft is a Claude Code plugin that makes an agent work like a careful test automation engineer: it backs every claim about tests with a real run, proves new tests can fail, and refuses the shortcuts that rot a suite (focused tests, fixed sleeps, blind retries, new skips).
 
-> Status: pre-release. The foundation (stack detection, guard hook, failure signatures) is in place; the skills land in v0.1.0.
+> Status: pre-release (0.0.2). Skills, agent and hooks are in place; examples and evals land in v0.1.0.
 
 ## Install
 
@@ -10,6 +10,29 @@ QA discipline for AI coding agents. testcraft is a Claude Code plugin that makes
 /plugin marketplace add <owner>/testcraft
 /plugin install testcraft@testcraft
 ```
+
+## Skills
+
+Rules, loaded before the matching action (an index is added to every session):
+
+| Skill | Rule |
+|---|---|
+| `evidence-before-done` | No "tests pass" without the command and its output from this session; every new test seen red once |
+| `no-vacuous-asserts` | Every test checks real behaviour; proven by flipping an expected value |
+| `no-sleep-no-retry` | Fix flakiness at the cause; wait on conditions, never on time |
+| `repro-first` | Reproduce a reported bug before changing anything |
+| `reuse-first` | Search for an existing fixture or helper before writing one |
+
+Workflows:
+
+| Skill | Produces |
+|---|---|
+| `test-design` | `.qa/plans/<slug>.md`: technique-driven, risk-ranked test cases |
+| `triage-failure` | A table of failure clusters labelled TEST, PRODUCT, ENV or UNKNOWN, with evidence |
+| `bug-to-regression` | A test that fails for the bug's reason, plus `.qa/bugs/<slug>.md` |
+| `qa-terse` | Compact PASS/FAIL tables until you say "normal mode" |
+
+Agent: `test-refuter` mutates the code under test to check that a test can actually fail, and always restores it.
 
 ## What it does today
 
