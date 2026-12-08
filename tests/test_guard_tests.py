@@ -1,0 +1,116 @@
+import io
+import json
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stderr
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "plugins" / "testcraft" / "hooks"))
+import guard_tests  # noqa: E402
+
+
+class GlobTest(unittest.TestCase):
+    def test_double_star_matches_root_and_nested(self):
+        rx = guard_tests.glob_to_regex("**/test_*.py")
+        self.assertTrue(rx.match("test_a.py"))
+        self.assertTrue(rx.match("pkg/tests/test_a.py"))
+        self.assertFalse(rx.match("pkg/a_test_helper.py"))
+
+    def test_single_star_does_not_cross_directories(self):
+        rx = guard_tests.glob_to_regex("cypress/*.cy.ts")
+        self.assertTrue(rx.match("cypress/a.cy.ts"))
+        self.assertFalse(rx.match("cypress/e2e/a.cy.ts"))
+
+    def test_middle_double_star(self):
+        rx = guard_tests.glob_to_regex("**/src/test/**/*Test.java")
+        self.assertTrue(rx.match("src/test/FooTest.java"))
+        self.assertTrue(rx.match("mod/src/test/java/a/FooTest.java"))
+        self.assertFalse(rx.match("src/main/java/FooTest.java"))
+
+
+class AddedLinesTest(unittest.TestCase):
+    def test_edit_reports_only_new_lines_with_file_line_numbers(self):
+        current = "import time\n\ndef test_a():\n    assert f() == 1\n"
+        lines = guard_tests.added_lines(
+            "Edit",
+            {"old_string": "    assert f() == 1\n", "new_string": "    time.sleep(1)\n    assert f() == 1\n"},
+            current,
+        )
+        self.assertEqual(lines, [(4, "    time.sleep(1)")])
+
+    def test_write_new_file_reports_every_line(self):
+        self.assertEqual(guard_tests.added_lines("Write", {"content": "a\nb\n"}, None), [(1, "a"), (2, "b")])
+
+    def test_write_existing_file_reports_only_changed_lines(self):
+        self.assertEqual(guard_tests.added_lines("Write", {"content": "a\nx\nb\n"}, "a\nb\n"), [(2, "x")])
+
+    def test_multiedit_collects_all_edits(self):
+        edits = {"edits": [{"old_string": "one", "new_string": "one\nnew1"}, {"old_string": "two", "new_string": "new2"}]}
+        self.assertEqual(guard_tests.added_lines("MultiEdit", edits, "one\ntwo\n"), [(2, "new1"), (2, "new2")])
+
+    def test_edit_when_old_string_not_found_has_no_line_number(self):
+        lines = guard_tests.added_lines("Edit", {"old_string": "zzz", "new_string": "time.sleep(1)"}, "abc")
+        self.assertEqual(lines, [(None, "time.sleep(1)")])
+
+
+BLOCKED = [
+    ("test.only('x', () => {})", "focused test"),
+    ("describe.only('x', () => {})", "focused test"),
+    ("fit('x', () => {})", "focused test"),
+    ("fdescribe('x', () => {})", "focused test"),
+    ("    time.sleep(2)", "fixed wait"),
+    ("Thread.sleep(500);", "fixed wait"),
+    ("await page.waitForTimeout(1000);", "fixed wait"),
+    ("cy.wait(2000)", "fixed wait"),
+    ("await asyncio.sleep(0.5)", "fixed wait"),
+    ("@pytest.mark.skip(reason='later')", "new skip"),
+    ("@pytest.mark.skipif(sys.platform == 'win32', reason='x')", "new skip"),
+    ("@pytest.mark.xfail", "new skip"),
+    ("    pytest.skip('flaky')", "new skip"),
+    ("@Disabled", "new skip"),
+    ("@Ignore", "new skip"),
+    ("test.skip('x', () => {})", "new skip"),
+    ("xit('x', () => {})", "new skip"),
+    ("xdescribe('x', () => {})", "new skip"),
+    ('    t.Skip("later")', "new skip"),
+]
+NOT_BLOCKED = [
+    "cy.wait('@getUsers')",
+    "await expect(page.getByRole('button')).toBeVisible()",
+    "items.stream().skip(1)",
+    "def test_profit():",
+    "time.sleep(2)  # testcraft: allow verifies the 2s debounce",
+]
+
+
+class ViolationsTest(unittest.TestCase):
+    def kinds(self, line, extra=(), allow=()):
+        return [v.kind for v in guard_tests.violations([(1, line)], list(extra), list(allow))]
+
+    def test_blocked_patterns(self):
+        for line, kind in BLOCKED:
+            with self.subTest(line=line):
+                self.assertEqual(self.kinds(line), [kind])
+
+    def test_not_blocked(self):
+        for line in NOT_BLOCKED:
+            with self.subTest(line=line):
+                self.assertEqual(self.kinds(line), [])
+
+    def test_allow_comment_without_reason_still_blocks(self):
+        found = guard_tests.violations([(1, "time.sleep(2)  # testcraft: allow")], [], [])
+        self.assertEqual([v.kind for v in found], ["fixed wait"])
+        self.assertTrue(found[0].needs_reason)
+
+    def test_profile_allow_pattern(self):
+        self.assertEqual(self.kinds("time.sleep(0)", allow=[r"time\.sleep\(0\)"]), [])
+
+    def test_profile_extra_block_pattern(self):
+        self.assertEqual(self.kinds("print('debug')", extra=[r"\bprint\("]), ["blocked pattern"])
+
+
+if __name__ == "__main__":
+    unittest.main()

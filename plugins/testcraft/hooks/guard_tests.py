@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""PreToolUse hook: block focused tests, fixed waits and new skips added to test files.
+
+Reads the Claude Code hook payload on stdin. Exit 2 blocks the edit and shows stderr to
+Claude. Any internal error fails open (exit 0), so a testcraft bug never blocks editing.
+"""
+from __future__ import annotations
+
+import re
+import sys
+from collections import Counter, namedtuple
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
+import detect_stack  # noqa: E402,F401  (used by check() in the next task)
+
+Violation = namedtuple("Violation", "lineno text kind skill needs_reason")
+
+FOCUS, WAIT, SKIP = "focused test", "fixed wait", "new skip"
+RULES = [
+    (FOCUS, re.compile(r"\b(?:it|test|describe|context|suite)\.only\("), "evidence-before-done"),
+    (FOCUS, re.compile(r"\bf(?:it|describe)\("), "evidence-before-done"),
+    (WAIT, re.compile(r"\btime\.sleep\("), "no-sleep-no-retry"),
+    (WAIT, re.compile(r"\bThread\.sleep\("), "no-sleep-no-retry"),
+    (WAIT, re.compile(r"\bwaitForTimeout\("), "no-sleep-no-retry"),
+    (WAIT, re.compile(r"\bcy\.wait\(\s*\d"), "no-sleep-no-retry"),
+    (WAIT, re.compile(r"\basyncio\.sleep\("), "no-sleep-no-retry"),
+    (SKIP, re.compile(r"@pytest\.mark\.(?:skip\w*|xfail)\b"), "no-sleep-no-retry"),
+    (SKIP, re.compile(r"\bpytest\.skip\("), "no-sleep-no-retry"),
+    (SKIP, re.compile(r"@(?:Disabled|Ignore)\b"), "no-sleep-no-retry"),
+    (SKIP, re.compile(r"\b(?:it|test|describe|context|suite)\.skip\("), "no-sleep-no-retry"),
+    (SKIP, re.compile(r"\bx(?:it|describe)\("), "no-sleep-no-retry"),
+    (SKIP, re.compile(r"\bt\.Skip\("), "no-sleep-no-retry"),
+]
+ALLOW = re.compile(r"testcraft:\s*allow\b(.*)")
+
+
+def glob_to_regex(pattern: str) -> re.Pattern:
+    """Compile a glob where `**/` spans zero or more directories and `*` stays inside one."""
+    out, i = [], 0
+    while i < len(pattern):
+        if pattern.startswith("**/", i):
+            out.append("(?:.*/)?")
+            i += 3
+        elif pattern.startswith("**", i):
+            out.append(".*")
+            i += 2
+        elif pattern[i] == "*":
+            out.append("[^/]*")
+            i += 1
+        elif pattern[i] == "?":
+            out.append("[^/]")
+            i += 1
+        else:
+            out.append(re.escape(pattern[i]))
+            i += 1
+    return re.compile("".join(out) + r"\Z")
+
+
+def is_test_file(rel_path: str, globs: list) -> bool:
+    return any(glob_to_regex(g).match(rel_path) for g in globs)
+
+
+def _new_lines(old: str, new: str) -> list:
+    """(index in new, line) for lines of `new` not present in `old`, compared as a multiset."""
+    remaining = Counter(old.splitlines())
+    out = []
+    for i, line in enumerate(new.splitlines()):
+        if remaining[line] > 0:
+            remaining[line] -= 1
+        else:
+            out.append((i, line))
+    return out
+
+
+def added_lines(tool_name: str, tool_input: dict, current: str | None) -> list:
+    """(1-based line number in the file, or None when unknown, text) for each added line."""
+    if tool_name == "Write":
+        return [(i + 1, line) for i, line in _new_lines(current or "", tool_input.get("content", ""))]
+    edits = tool_input.get("edits") if tool_name == "MultiEdit" else [tool_input]
+    out = []
+    for edit in edits or []:
+        old, new = edit.get("old_string", ""), edit.get("new_string", "")
+        start = None
+        if current and old and old in current:
+            start = current[:current.index(old)].count("\n") + 1
+        out.extend((start + i if start else None, line) for i, line in _new_lines(old, new))
+    return out
+
+
+def violations(lines: list, extra_block_patterns: list, allow_patterns: list) -> list:
+    rules = RULES + [("blocked pattern", re.compile(p), "using-testcraft") for p in extra_block_patterns]
+    allowed = [re.compile(p) for p in allow_patterns]
+    found = []
+    for lineno, text in lines:
+        if any(rx.search(text) for rx in allowed):
+            continue
+        allow = ALLOW.search(text)
+        if allow and allow.group(1).strip():
+            continue
+        for kind, rx, skill in rules:
+            if rx.search(text):
+                found.append(Violation(lineno, text.strip(), kind, skill, allow is not None))
+                break
+    return found
