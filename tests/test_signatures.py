@@ -87,6 +87,20 @@ class NormalizeTest(unittest.TestCase):
         self.assertEqual(len(signatures.normalize("x" * 500)), 200)
 
 
+class MatcherHeaderTest(unittest.TestCase):
+    HEAD = "expect(received).toBe(expected) // Object.is equality\n\n"
+
+    def test_values_differ_gives_different_signatures(self):
+        a = signatures.normalize(self.HEAD + 'Expected: "admin"\nReceived: "user"')
+        b = signatures.normalize(self.HEAD + 'Expected: "guest"\nReceived: "user"')
+        self.assertNotEqual(a, b)
+
+    def test_numbers_only_same_signature(self):
+        a = signatures.normalize(self.HEAD + "Expected: 3\nReceived: 4")
+        b = signatures.normalize(self.HEAD + "Expected: 5\nReceived: 9")
+        self.assertEqual(a, b)
+
+
 class ClusterTest(unittest.TestCase):
     def test_groups_by_signature_sorted_by_count(self):
         failures = [
@@ -150,6 +164,13 @@ class JunitTest(unittest.TestCase):
     def test_go_two_clusters(self):
         clusters = self._clusters(GO)
         self.assertEqual(len(clusters), 2)
+
+    def test_gotestsum_body_skips_run_and_fail_lines(self):
+        xml = ('<testsuites><testsuite><testcase classname="cart" name="TestTotal"><failure message="Failed">'
+               '=== RUN   TestTotal\n    cart_test.go:42: expected 3, got 4\n--- FAIL: TestTotal (0.00s)'
+               '</failure></testcase></testsuite></testsuites>')
+        self.report.write_text(xml, encoding="utf-8")
+        self.assertEqual(signatures.parse_junit(str(self.report))[0]["message"], "cart_test.go:42: expected 3, got 4")
 
     def test_cli_junit(self):
         out = io.StringIO()

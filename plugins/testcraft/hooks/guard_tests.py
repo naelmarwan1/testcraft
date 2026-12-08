@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """PreToolUse hook: block focused tests, fixed waits and new skips added to test files.
 
-Reads the Claude Code hook payload on stdin. Exit 2 blocks the edit and shows stderr to
-Claude. Any internal error fails open (exit 0), so a testcraft bug never blocks editing.
+Reads the Claude Code hook payload on stdin. To block, prints a PreToolUse JSON decision
+("deny" plus the reasons) on stdout and exits 0; hooks.json also appends `|| true`, because
+exit code 2 means "block" and a failed launch (missing file, no python3) must not block.
+Any internal error fails open, so a testcraft bug never blocks editing.
 """
 from __future__ import annotations
 
+import io
 import json
 import os
 import re
@@ -26,7 +29,7 @@ RULES = [
     (WAIT, re.compile(r"\bwaitForTimeout\("), "no-sleep-no-retry"),
     (WAIT, re.compile(r"\bcy\.wait\(\s*\d"), "no-sleep-no-retry"),
     (WAIT, re.compile(r"\basyncio\.sleep\("), "no-sleep-no-retry"),
-    (SKIP, re.compile(r"@pytest\.mark\.(?:skip\w*|xfail)\b"), "no-sleep-no-retry"),
+    (SKIP, re.compile(r"\bpytest\.mark\.(?:skip\w*|xfail)\b"), "no-sleep-no-retry"),
     (SKIP, re.compile(r"\bpytest\.skip\("), "no-sleep-no-retry"),
     (SKIP, re.compile(r"@(?:Disabled|Ignore)\b"), "no-sleep-no-retry"),
     (SKIP, re.compile(r"\b(?:it|test|describe|context|suite)(?:\.\w+)*\.skip\b"), "no-sleep-no-retry"),
@@ -74,12 +77,11 @@ def _new_lines(old: str, new: str) -> list:
     return out
 
 
-def added_lines(tool_name: str, tool_input: dict, current: str | None) -> list:
-    """(1-based line number in the file, or None when unknown, text) for each added line."""
+def _rebuild(tool_name: str, tool_input: dict, current: str | None):
+    """(new file content or None when unknown, edit fragments that could not be applied)."""
     if tool_name == "Write":
-        return [(i + 1, line) for i, line in _new_lines(current or "", tool_input.get("content", ""))]
+        return tool_input.get("content", ""), []
     edits = tool_input.get("edits") if tool_name == "MultiEdit" else [tool_input]
-    # Diff whole lines of the resulting file so an edit inside a line keeps its trailing allow comment.
     content, fragments = current, []
     for edit in edits or []:
         old, new = edit.get("old_string", ""), edit.get("new_string", "")
@@ -87,15 +89,35 @@ def added_lines(tool_name: str, tool_input: dict, current: str | None) -> list:
             content = content.replace(old, new) if edit.get("replace_all") else content.replace(old, new, 1)
         else:
             fragments.extend((None, line) for _, line in _new_lines(old, new))
-    out = fragments
-    if current is not None:
-        out = [(i + 1, line) for i, line in _new_lines(current, content)] + fragments
-    return out
+    return content, fragments
 
 
-def violations(lines: list, extra_block_patterns: list, allow_patterns: list) -> list:
+def added_lines(tool_name: str, tool_input: dict, current: str | None) -> list:
+    """(1-based line number in the file, or None when unknown, text) for each added line."""
+    # Diff whole lines of the resulting file so an edit inside a line keeps its trailing allow comment.
+    content, fragments = _rebuild(tool_name, tool_input, current)
+    if tool_name != "Write" and current is None:
+        return fragments
+    return [(i + 1, line) for i, line in _new_lines(current or "", content)] + fragments
+
+
+def removed_lines(tool_name: str, tool_input: dict, current: str | None) -> list:
+    """Text of each line of `current` that the edit removes or rewrites."""
+    content, _ = _rebuild(tool_name, tool_input, current)
+    if current is None or content is None:
+        return []
+    return [line for _, line in _new_lines(content, current)]
+
+
+def violations(lines: list, extra_block_patterns: list, allow_patterns: list, removed=()) -> list:
+    """Blocked constructs among added `lines`, ignoring ones a removed line already had (same rule)."""
     rules = RULES + [("blocked pattern", re.compile(p), "using-testcraft") for p in extra_block_patterns]
     allowed = [re.compile(p) for p in allow_patterns]
+    credit = Counter()  # rule index -> removed lines that matched it
+    for text in removed:
+        idx = next((i for i, (_, rx, _) in enumerate(rules) if rx.search(text)), None)
+        if idx is not None:
+            credit[idx] += 1
     found = []
     for lineno, text in lines:
         if any(rx.search(text) for rx in allowed):
@@ -103,9 +125,12 @@ def violations(lines: list, extra_block_patterns: list, allow_patterns: list) ->
         allow = ALLOW.search(text)
         if allow and allow.group(1).strip().rstrip("*/}->").strip():
             continue
-        for kind, rx, skill in rules:
+        for idx, (kind, rx, skill) in enumerate(rules):
             if rx.search(text):
-                found.append(Violation(lineno, text.strip(), kind, skill, allow is not None))
+                if credit[idx] > 0:
+                    credit[idx] -= 1  # the rule already matched the line this one replaces
+                else:
+                    found.append(Violation(lineno, text.strip(), kind, skill, allow is not None))
                 break
     return found
 
@@ -142,11 +167,16 @@ def check(payload: dict, stderr) -> int:
     guard = stack["guard"]
     if not guard["enabled"]:
         return 0
+    try:
+        path.resolve().relative_to(root.resolve())
+    except ValueError:
+        return 0  # outside the project: not ours to guard
     rel = _rel(path, root)
     if not is_test_file(rel, stack["test_globs"] or detect_stack.ALL_TEST_GLOBS):
         return 0
     current = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else None
-    found = violations(added_lines(tool, tool_input, current), guard["extra_block_patterns"], guard["allow_patterns"])
+    found = violations(added_lines(tool, tool_input, current), guard["extra_block_patterns"],
+                       guard["allow_patterns"], removed_lines(tool, tool_input, current))
     for v in found:
         print(_message(v, rel), file=stderr)
     return 2 if found else 0
@@ -154,7 +184,12 @@ def check(payload: dict, stderr) -> int:
 
 def main() -> int:
     try:
-        return check(json.load(sys.stdin), sys.stderr)
+        messages = io.StringIO()
+        if check(json.load(sys.stdin), messages) == 2:
+            print(json.dumps({"hookSpecificOutput": {
+                "hookEventName": "PreToolUse", "permissionDecision": "deny",
+                "permissionDecisionReason": messages.getvalue().strip()}}))
+        return 0
     except Exception as exc:  # fail open: a testcraft bug must never block editing
         print(f"testcraft guard: internal error, edit allowed ({exc!r})", file=sys.stderr)
         return 0

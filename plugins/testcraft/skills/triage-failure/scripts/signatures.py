@@ -32,7 +32,10 @@ STATUS_LINE = re.compile(r"\b(status|http|code)\b|==|!=", re.I)
 
 
 def normalize(message: str) -> str:
-    line = next((part.strip() for part in message.splitlines() if part.strip()), "")
+    parts = [part.strip() for part in message.splitlines() if part.strip()]
+    line = parts[0] if parts else ""
+    if line.startswith("expect(") and len(parts) > 1:  # Jest/Vitest/Playwright matcher header: the value line tells failures apart
+        line += " | " + parts[1]
     for rx, token in REPLACEMENTS:
         line = rx.sub(token, line)
     keep_status = bool(STATUS_LINE.search(line))
@@ -71,6 +74,7 @@ def _usable(message) -> bool:
 def _message_from_text(text: str) -> str:
     lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
     lines = [ln for ln in lines if "\u203a" not in ln and not ln.startswith("\u2500")]
+    lines = [ln for ln in lines if not ln.startswith(("=== ", "--- "))]  # gotestsum RUN/FAIL markers
     # Case-insensitive on every alternative, so "Error" in any case counts.
     return next((ln for ln in lines if ERROR_LINE.search(ln)), lines[0] if lines else "")
 

@@ -132,6 +132,20 @@ class DetectStackTest(unittest.TestCase):
         self.assertIn("**/test_*.py", result["test_globs"])
         self.assertIn("test_globs", err)
 
+    def test_unknown_guard_key_is_ignored_with_warning(self):
+        self.write_json(".qa/profile.json", {"guard": {"enable": False}})
+        result, err = self.detect_quietly()
+        self.assertTrue(result["guard"]["enabled"])
+        self.assertIn("enable", err)
+
+    def test_bom_profile_is_read(self):
+        self.write(".qa/profile.json", "\ufeff" + json.dumps({"guard": {"enabled": False}}))
+        self.assertFalse(detect_stack.detect(self.root)["guard"]["enabled"])
+
+    def test_bom_package_json_is_read(self):
+        self.write("package.json", "\ufeff" + json.dumps({"devDependencies": {"jest": "1"}}))
+        self.assertEqual(detect_stack.detect(self.root)["framework"], "jest")
+
     def test_profile_with_bad_regex_is_ignored(self):
         self.write_json(".qa/profile.json", {"guard": {"allow_patterns": ["("]}})
         result, err = self.detect_quietly()

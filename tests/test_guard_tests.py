@@ -77,6 +77,8 @@ BLOCKED = [
     ("@pytest.mark.skip(reason='later')", "new skip"),
     ("@pytest.mark.skipif(sys.platform == 'win32', reason='x')", "new skip"),
     ("@pytest.mark.xfail", "new skip"),
+    ("pytestmark = pytest.mark.skip(reason='x')", "new skip"),
+    ("    pytest.param(1, marks=pytest.mark.skip)", "new skip"),
     ("    pytest.skip('flaky')", "new skip"),
     ("@Disabled", "new skip"),
     ("@Ignore", "new skip"),
@@ -137,6 +139,21 @@ class ViolationsTest(unittest.TestCase):
         self.assertEqual(self.kinds("print('debug')", extra=[r"\bprint\("]), ["blocked pattern"])
 
 
+class RemovedCreditTest(unittest.TestCase):
+    def test_removed_match_cancels_added_match(self):
+        added = [(1, "it.skip('new title', fn)")]
+        self.assertEqual(guard_tests.violations(added, [], [], removed=["it.skip('old title', fn)"]), [])
+
+    def test_credit_consumed_once(self):
+        added = [(1, "it.skip('a', fn)"), (2, "it.skip('b', fn)")]
+        found = guard_tests.violations(added, [], [], removed=["it.skip('x', fn)"])
+        self.assertEqual([v.lineno for v in found], [2])
+
+    def test_other_rule_not_credited(self):
+        found = guard_tests.violations([(1, "time.sleep(1)")], [], [], removed=["it.skip('x', fn)"])
+        self.assertEqual(len(found), 1)
+
+
 class CheckTest(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -195,6 +212,34 @@ class CheckTest(unittest.TestCase):
         code, _ = self.run_check("Edit", {"file_path": str(path), "old_string": "time.sleep(2)", "new_string": "time.sleep(3)"})
         self.assertEqual(code, 0)
 
+    def test_editing_part_of_existing_skip_line_is_allowed(self):
+        path = self.root / "src" / "x.test.ts"
+        (self.root / "pytest.ini").unlink()  # unknown stack: every common test glob applies
+        path.parent.mkdir()
+        path.write_text("it.skip('old title', () => {})\n", encoding="utf-8")
+        code, _ = self.run_check("Edit", {"file_path": str(path), "old_string": "'old title'", "new_string": "'new title'"})
+        self.assertEqual(code, 0)
+
+    def test_new_skip_next_to_existing_skip_still_blocks(self):
+        path = self.root / "src" / "x.test.ts"
+        (self.root / "pytest.ini").unlink()  # unknown stack: every common test glob applies
+        path.parent.mkdir()
+        path.write_text("it.skip('old title', () => {})\n", encoding="utf-8")
+        code, _ = self.run_check("Edit", {"file_path": str(path), "old_string": "it.skip('old title', () => {})\n",
+                                          "new_string": "it.skip('old title', () => {})\nit.skip('b', () => {})\n"})
+        self.assertEqual(code, 2)
+
+    def test_changing_existing_sleep_argument_is_allowed(self):
+        path = self.root / "tests" / "test_a.py"
+        path.write_text("    time.sleep(2)\n", encoding="utf-8")
+        code, _ = self.run_check("Edit", {"file_path": str(path), "old_string": "time.sleep(2)", "new_string": "time.sleep(3)"})
+        self.assertEqual(code, 0)
+
+    def test_file_outside_root_is_ignored(self):
+        with tempfile.TemporaryDirectory(dir=str(self.root.parent)) as other:
+            code, _ = self.run_check("Write", {"file_path": str(Path(other) / "test_z.py"), "content": "time.sleep(1)\n"})
+        self.assertEqual(code, 0)
+
     def test_project_dir_env_beats_moved_cwd(self):
         (self.root / ".qa").mkdir()
         (self.root / ".qa" / "profile.json").write_text(json.dumps({"guard": {"enabled": False}}), encoding="utf-8")
@@ -216,6 +261,18 @@ class MainTest(unittest.TestCase):
         self.assertIn("internal error", err.getvalue())
 
 
+class MainBlockTest(unittest.TestCase):
+    def test_main_prints_deny_json_and_returns_zero(self):
+        with tempfile.TemporaryDirectory() as d:
+            payload = {"tool_name": "Write", "tool_input": {"file_path": str(Path(d) / "test_a.py"), "content": "time.sleep(1)\n"}}
+            out = io.StringIO()
+            with mock.patch.dict(os.environ, {"CLAUDE_PROJECT_DIR": d}), mock.patch.object(sys, "stdin", io.StringIO(json.dumps(payload))), \
+                    mock.patch.object(sys, "stdout", out):
+                code = guard_tests.main()
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out.getvalue())["hookSpecificOutput"]["permissionDecision"], "deny")
+
+
 class SubprocessTest(unittest.TestCase):
     def run_hook(self, stdin, tmp, cwd):
         env = {**os.environ, "CLAUDE_PROJECT_DIR": str(tmp)}
@@ -230,12 +287,16 @@ class SubprocessTest(unittest.TestCase):
             payload = {"tool_name": "Write", "cwd": str(tmp / "tests"),
                        "tool_input": {"file_path": str(tmp / "tests" / "test_x.py"), "content": "time.sleep(1)\n"}}
             r = self.run_hook(json.dumps(payload), tmp, tmp / "tests")
-        self.assertEqual(r.returncode, 2)
-        self.assertIn("fixed wait", r.stderr)
+        self.assertEqual(r.returncode, 0)
+        decision = json.loads(r.stdout)["hookSpecificOutput"]
+        self.assertEqual(decision["hookEventName"], "PreToolUse")
+        self.assertEqual(decision["permissionDecision"], "deny")
+        self.assertIn("fixed wait", decision["permissionDecisionReason"])
 
     def test_bad_json_fails_open(self):
         with tempfile.TemporaryDirectory() as d:
-            self.assertEqual(self.run_hook("not json", Path(d), d).returncode, 0)
+            r = self.run_hook("not json", Path(d), d)
+        self.assertEqual((r.returncode, r.stdout), (0, ""))
 
 
 if __name__ == "__main__":

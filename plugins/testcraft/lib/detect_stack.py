@@ -48,11 +48,12 @@ LANGUAGES = {"pytest": "python", "testng": "java", "junit": "java", "go": "go"}
 ALL_TEST_GLOBS = list(dict.fromkeys(g for spec in FRAMEWORKS.values() for g in spec["test_globs"]))
 FIELDS = ("framework", "language", "test_command", "single_test_command", "test_globs")
 STRING_FIELDS = FIELDS[:4]
+GUARD_KEYS = ("enabled", "extra_block_patterns", "allow_patterns")
 
 
 def _read(path: Path) -> str:
     try:
-        return path.read_text(encoding="utf-8", errors="replace")
+        return path.read_text(encoding="utf-8-sig", errors="replace")
     except OSError:
         return ""
 
@@ -128,6 +129,9 @@ def _profile_problem(data) -> str | None:
         return "guard must be an object"
     if "enabled" in guard and not isinstance(guard["enabled"], bool):
         return "guard.enabled must be true or false"
+    for key in guard:
+        if key not in GUARD_KEYS:
+            return f"guard has unknown key {key!r}"
     for key in ("extra_block_patterns", "allow_patterns"):
         patterns = guard.get(key, [])
         if not (isinstance(patterns, list) and all(isinstance(p, str) for p in patterns)):
@@ -146,7 +150,7 @@ def load_profile(root: Path) -> dict:
     if not path.exists():
         return {}
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError) as exc:
         problem = f"invalid JSON ({exc})"
     else:

@@ -45,7 +45,7 @@
 The machine's global git email is a work address. This repository must never carry it. Ask the user for their personal email, then run:
 
 ```bash
-cd <path-to>/testcraft
+cd <repo>
 git config user.name "Nael Marwan"
 git config user.email "<personal email the user gave>"
 git config user.email
@@ -1683,7 +1683,7 @@ Expected: both report the manifest as valid.
 In a scratch folder with a `pytest.ini`, start Claude Code, then:
 
 ```text
-/plugin marketplace add <path-to>/testcraft
+/plugin marketplace add <repo>
 /plugin install testcraft@testcraft
 ```
 
