@@ -16,7 +16,7 @@ A fix for a bug you have not seen is a guess.
    - an HTTP request (`curl`) against a local or test environment the user named;
    - UI steps, scripted or manual.
 3. **Run it** and capture the output that shows the actual behaviour.
-4. **Reproduced:** create the bug note at `.qa/bugs/<slug>.md` from `${CLAUDE_PLUGIN_ROOT}/skills/bug-to-regression/references/bug-note.md`. The slug is the bug title in lowercase words joined by hyphens, at most 50 characters. Fill Report, Expected vs actual, Environment and Reproduction (exact command and decisive output lines); write "unknown" in sections you cannot fill yet. Then continue with the fix, test or investigation you were asked for.
+4. **Reproduced:** create the bug note at `.qa/bugs/<slug>.md` from `${CLAUDE_PLUGIN_ROOT}/skills/bug-to-regression/references/bug-note.md`. The slug is the bug title in lowercase words joined by hyphens, at most 50 characters. Fill Report, Expected vs actual, Environment and Reproduction (exact command and decisive output lines); write "unknown" in sections you cannot fill yet. Set Outcome to REPRODUCED. Then continue with the fix, test or investigation you were asked for.
 5. **Not reproduced after honest attempts:** stop. Report **NOT_REPRODUCED**, list every attempt and its result, and say what would let you reproduce it: data, environment, version, or more steps from the reporter. Record the same in the bug note (create it as in step 4). Do not change code "just in case".
 
 ## Rules

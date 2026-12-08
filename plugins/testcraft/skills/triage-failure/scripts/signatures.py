@@ -16,7 +16,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 MAX_LEN = 200
-ANSI = re.compile(r"\x1b\[[0-9;]*m")
+ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 # Order matters: specific shapes first, bare numbers last.
 REPLACEMENTS = [
     (re.compile(r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b", re.I), "<ID>"),
