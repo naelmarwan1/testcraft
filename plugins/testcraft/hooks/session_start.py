@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+"""SessionStart hook: add the using-testcraft rule index to the session context.
+
+Prints nothing when the skill file is missing or empty. Never fails the session.
+"""
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+SKILL = Path(__file__).resolve().parent.parent / "skills" / "using-testcraft" / "SKILL.md"
+
+
+def strip_frontmatter(text: str) -> str:
+    if text.startswith("---"):
+        end = text.find("\n---", 3)
+        if end != -1:
+            return text[end + 4:]
+    return text
+
+
+def build_output(path: Path) -> str | None:
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return None
+    body = strip_frontmatter(text).strip()
+    if not body:
+        return None
+    return json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": body}})
+
+
+def main(path: Path = SKILL) -> int:
+    try:
+        output = build_output(path)
+    except Exception as exc:  # fail open: never break session start
+        print(f"testcraft session_start: {exc!r}", file=sys.stderr)
+        return 0
+    if output:
+        print(output)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
