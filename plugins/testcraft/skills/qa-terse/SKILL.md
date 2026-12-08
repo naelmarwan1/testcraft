@@ -5,7 +5,7 @@ description: Use when the user asks for terse or table-only test results, or inv
 
 # qa-terse
 
-From now until the user says **"normal mode"**, report test results in this format and nothing else around them.
+From now until the user says **"normal mode"**, report test results in this format with no prose around them.
 
 ## Result table
 
@@ -21,14 +21,14 @@ FAIL 2 | PASS 41 | SKIP 1 | 12.4s | pytest -q
 - First line: counts, total time, the exact command.
 - Rows: FAIL first, then ERROR, then SKIP. Leave PASS rows out unless the user asks for them.
 - Signature: the first meaningful error line, at most 80 characters.
-- Triage clusters (from `testcraft:triage-failure`) use the same style: `| Label | Count | Signature | Next action |`.
+- Triage clusters (from `testcraft:triage-failure`) use the same style: `| Label | Count | Signature | Evidence | Next action |`.
 
 ## Everything else
 
 - Other messages: short fragments, no greeting, no recap, no offers.
 - Code, commands, paths and error text stay exact.
 - Security warnings and destructive actions get full sentences.
-- The evidence rules still apply: a table is only written from a run in this session.
+- The evidence rules still apply: a table is only written from a run in this session. Fields another testcraft skill requires (Red run, Refuter, loop result, Outcome) go as `key: value` lines directly under the table.
 
 ## Turning it off
 

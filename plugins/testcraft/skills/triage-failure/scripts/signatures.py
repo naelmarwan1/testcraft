@@ -16,6 +16,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 MAX_LEN = 200
+ANSI = re.compile(r"\x1b\[[0-9;]*m")
 # Order matters: specific shapes first, bare numbers last.
 REPLACEMENTS = [
     (re.compile(r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b", re.I), "<ID>"),
@@ -32,6 +33,7 @@ STATUS_LINE = re.compile(r"\b(status|http|code)\b|==|!=", re.I)
 
 
 def normalize(message: str) -> str:
+    message = ANSI.sub("", message)
     parts = [part.strip() for part in message.splitlines() if part.strip()]
     line = parts[0] if parts else ""
     if line.startswith("expect(") and len(parts) > 1:  # Jest/Vitest/Playwright matcher header: the value line tells failures apart

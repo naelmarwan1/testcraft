@@ -34,11 +34,13 @@ Never guess the test command. Run:
 
 It prints the framework, `test_command`, `single_test_command` (with `{path}` and `{name}` placeholders) and test file globs. `.qa/profile.json` in the project overrides it.
 
+If `framework` is `unknown` or `test_command` is null, ask the user once for the suite and single-test commands and offer to save them to `.qa/profile.json`. If a test command fails to start (missing dependency, config error, service down), report **ENV** with the output and stop; do not edit code to work around it.
+
 ## The guard hook
 
 testcraft blocks newly added focused tests, fixed waits and skips in test files. When it blocks an edit:
 - Do not route around it (another sleep function, a shell edit, renaming). Load the skill the message names and fix the cause.
-- Add `testcraft: allow <reason>` on the line only when the construct is the point of the test, and tell the user you did.
+- Add `testcraft: allow <reason>` on the line only when the construct is the point of the test or a testcraft reference prescribes it (the waits.md polling helper), and tell the user you did.
 
 ## When a rule cannot be met
 

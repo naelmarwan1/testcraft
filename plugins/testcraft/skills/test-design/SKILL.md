@@ -1,6 +1,6 @@
 ---
 name: test-design
-description: Use when the user asks for test cases, a test plan or test ideas for a feature, user story, acceptance criteria, API or form. Applies boundary values, equivalence classes, decision tables, state transitions and pairwise, ranks cases by risk and writes the plan to .qa/plans/.
+description: Use when the user asks for test cases, a test plan or test ideas for a feature, user story, acceptance criteria, API or form. Applies boundary values, equivalence classes, decision tables, state transitions and pairwise, ranks cases by risk and writes the plan to .qa/plans/. Not for writing test code.
 ---
 
 # Test design
@@ -32,7 +32,7 @@ Output: `.qa/plans/<slug>.md`, a plan someone can execute or automate without as
    - **Expected result** is observable and specific: a value, a message, a status code, a state. Never "works correctly".
    - **Risk** is impact times likelihood: High, Medium or Low. Impact means harm to users, money or data if it fails. Likelihood means complexity, change frequency and past bugs in this area.
    - **Level** is the lowest level that can observe the result: unit, API, UI or manual.
-5. **Prioritise.** Sort by risk. Mark a smoke set: the highest-risk happy paths, at most 10% of the cases.
+5. **Prioritise.** Sort by risk. Mark a smoke set: the highest-risk happy paths, at most 10% of the cases (at least 1).
 6. **Write the file** from `${CLAUDE_PLUGIN_ROOT}/skills/test-design/references/plan-template.md` to `.qa/plans/<slug>.md`. The slug is the feature name in lowercase words joined by hyphens.
 
 ## Rules

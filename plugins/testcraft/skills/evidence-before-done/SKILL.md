@@ -43,11 +43,13 @@ Dispatch the agent with the Agent tool, `subagent_type: "testcraft:test-refuter"
 - the test file path and test name,
 - the behaviour the test guards, in one sentence,
 - the single-test command,
-- for a regression test that is expected to fail now: say so.
+- mode: `normal`, or `regression` for a test that is expected to fail now because of a known bug.
+
+Wait for its verdict before editing any file, and run one refuter at a time. Record `git diff --stat` before dispatch; when it returns, run it again and confirm it matches. If not, the refuter left a mutation: restore it and report it.
 
 Act on its verdict:
 - **HOLDS**: report it.
-- **REFUTED**: strengthen the test, rerun, and refute again.
+- **REFUTED**: strengthen the test, rerun, and refute again. At most two rounds; then report REFUTED with the refuter's reason.
 - **UNVERIFIED**: report the test as unverified, with the agent's reason.
 
 ## Report format

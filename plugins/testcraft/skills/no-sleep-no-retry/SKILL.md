@@ -17,10 +17,13 @@ Use `single_test_command`, with `{path}` and `{name}` filled in, for the loops b
 
 ## Process
 
-1. **Measure the flake.** Run the single test 20 times and count failures:
+1. **Measure the flake.** Turn retries off for the measurement (Playwright `--retries=0`, Cypress `--config retries=0`, pytest `-p no:rerunfailures`, remove `jest.retryTimes`), and for Go add `-count=1` so results are not cached. Run with a Bash timeout of 600000 ms, or in the background:
    ```bash
-   pass=0; for i in $(seq 20); do <single test command> >/dev/null 2>&1 && pass=$((pass+1)); done; echo "$pass/20 passed"
+   log="$(mktemp -d)"; pass=0
+   for i in $(seq 20); do if <single test command> >"$log/run-$i.txt" 2>&1; then pass=$((pass+1)); fi; done
+   echo "$pass/20 passed; logs in $log"
    ```
+   Open `run-1.txt` and confirm it reports exactly one test executed. "0 tests", "no tests to run" or "skipped" means the name filter is wrong and the count means nothing. Read a failing run's log before step 2.
    Also run it alone and inside its file or suite. Passing alone but failing in the suite points to order dependence.
 2. **Name the condition.** Write one sentence: what is the test really waiting for? An element visible or enabled, a request finished, a row written, a message consumed, a process listening on a port.
 3. **Wait on that condition** with the framework's own mechanism. Read `${CLAUDE_PLUGIN_ROOT}/skills/no-sleep-no-retry/references/waits.md` for the idiom per framework.
@@ -32,7 +35,7 @@ Use `single_test_command`, with `{path}` and `{name}` filled in, for the loops b
    - real network or third-party services: stub at the boundary
    - parallel runs colliding on the same test data: make data unique per test
    - animations and transitions: wait for the final state, or disable animations in test config
-5. **Prove it.** Rerun the 20-run loop. Report `20/20 passed` with the command. Anything less means the cause is still there.
+5. **Prove it.** Rerun the loop at least 3 / (failure rate before) times, minimum 20, with retries still off. Report `n/n passed` with the command. Anything less means the cause is still there.
 
 ## Legitimate exceptions
 
@@ -46,5 +49,5 @@ Tell the user every time you use an allow comment.
 
 Your report contains:
 - the condition, in one sentence;
-- the before loop result (for example `14/20 passed`) and the after result `20/20 passed`, with the command;
+- the before loop result (for example `14/20 passed`) and the after result (`n/n passed`), with the command;
 - `git diff` of the test showing no new sleep, retry, timeout increase or skip, unless an allow comment explains it.

@@ -37,6 +37,15 @@ GO = """<testsuites><testsuite name="shop">
 
 
 class NormalizeTest(unittest.TestCase):
+    def test_ansi_codes_stripped(self):
+        self.assertEqual(
+            signatures.normalize("\x1b[31mAssertionError: expected 3, got 4\x1b[39m"),
+            signatures.normalize("AssertionError: expected 3, got 4"),
+        )
+        a = signatures.normalize("\x1b[2mexpect(received).toBe(expected)\x1b[22m\n\nExpected: 3")
+        b = signatures.normalize("\x1b[2mexpect(received).toBe(expected)\x1b[22m\n\nExpected: \"admin\"")
+        self.assertNotEqual(a, b)
+
     def test_numbers_collapse(self):
         self.assertEqual(signatures.normalize("Timeout 5000ms exceeded"), "Timeout <N>ms exceeded")
         self.assertEqual(signatures.normalize("Timeout 5000ms exceeded"), signatures.normalize("Timeout 30000ms exceeded"))

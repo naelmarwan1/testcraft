@@ -5,14 +5,15 @@ Wait for the state the test needs, never for a number of milliseconds.
 ## Playwright (TypeScript)
 
 - Locator actions auto-wait for the element to be attached, visible, stable and enabled: `await page.getByRole('button', { name: 'Save' }).click()`.
-- Web-first assertions retry until they pass or time out: `await expect(page.getByTestId('total')).toHaveText('3 items')`, `toBeVisible()`, `toHaveURL(/\/cart$/)`, `toHaveCount(2)`.
+- Web-first assertions retry until they pass or time out: `await expect(page.getByTestId('total')).toHaveText('3 items')`, `toBeVisible()`, `toHaveCount(2)`.
+- Page assertions: `await expect(page).toHaveURL(/\/cart$/)`.
 - Wait for a network response tied to the action:
   ```ts
   const saved = page.waitForResponse(r => r.url().includes('/api/cart') && r.ok());
   await page.getByRole('button', { name: 'Save' }).click();
   await saved;
   ```
-- Poll a non-UI value: `await expect.poll(async () => (await api.get('/jobs/1')).status).toBe('done')`.
+- Poll a non-UI value: `await expect.poll(async () => (await (await request.get('/jobs/1')).json()).status).toBe('done')`.
 
 ## Playwright (Python)
 
@@ -39,7 +40,7 @@ Wait for the state the test needs, never for a number of milliseconds.
 
 - Freeze or move time instead of sleeping: `freezegun` or `time-machine`.
 - asyncio: `await asyncio.wait_for(event.wait(), timeout=5)`.
-- For external state, one shared polling helper in `conftest.py` (reuse it; do not copy it):
+- For external state, one shared polling helper in a support module (for example `tests/support/waiting.py`), imported where needed; do not copy it:
   ```python
   import time
 

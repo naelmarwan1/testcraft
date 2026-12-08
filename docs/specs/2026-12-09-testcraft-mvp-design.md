@@ -133,7 +133,7 @@ These encode rules the agent follows during any test-related work. `using-testcr
 ### Agent
 
 `test-refuter`
-- A subagent with fresh context and read plus run access only (Read, Grep, Glob, Bash).
+- A subagent with fresh context and tools Read, Grep, Glob, Bash, Edit (Edit only for temporary mutations it reverts).
 - Input: the test path, the behavior it claims to guard, and the run command.
 - Task: try to show the test would pass when that behavior is broken: inspect for vacuous or over-mocked assertions, and where safe, apply a temporary mutation to the code under test, run the test, then revert.
 - Output: **HOLDS** or **REFUTED**, with the mutation or reasoning that decided it, or **UNVERIFIED** with the reason when it could not run the test.
