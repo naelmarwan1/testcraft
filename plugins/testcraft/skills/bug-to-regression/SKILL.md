@@ -23,8 +23,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/lib/detect_stack.py"
    - Fails for another reason (import error, fixture crash, wrong selector): that is **RED_WRONG_REASON**. Fix the test and rerun. If you cannot, report why.
    - Passes: the test does not reach the bug. Try the next level up (step 2). If no level goes red, the outcome is **NOT_REPRODUCED**: delete the draft test.
    - The command does not start (missing dependency, service down): report **ENV** with the output and stop.
-6. **Refute.** Dispatch the agent with the Agent tool, `subagent_type: "testcraft:test-refuter"`. Give it the test path and name, the behaviour, the single-test command, and say the test is **expected to fail now because of the bug**. A REFUTED verdict means the assertion is too loose (for example `!= 500` where `== 200` is right): tighten it and repeat from step 5. At most two rounds; then report REFUTED with the refuter's reason.
-   Wait for its verdict before editing any file, and run one refuter at a time. Record `git diff --stat` before dispatch; when it returns, run it again and confirm it matches. If not, the refuter left a mutation: restore it and report it.
+6. **Refute.** Dispatch the agent with the Agent tool, `subagent_type: "testcraft:test-refuter"`. Give it the test path and name, the behaviour, the single-test command, and give mode: regression. A REFUTED verdict means the assertion is too loose (for example `!= 500` where `== 200` is right): tighten it and repeat from step 5. At most two rounds; then report REFUTED with the refuter's reason.
+   Wait for its verdict before editing any file, and run one refuter at a time. Before dispatch, create a backup directory with `mktemp -d`, pass it to the agent as `backup-dir`, and record `git diff --stat`. When it returns, run `git diff --stat` again. If it differs, or `backup-dir` still holds files, copy each file under `backup-dir` back to the same relative path in the project (never `git checkout`), report it, then delete `backup-dir`.
 7. **Do not fix the bug in this workflow.** If the user also asked for the fix, make it after the report, then apply `testcraft:evidence-before-done`.
 8. **Complete the bug note** repro-first started at `.qa/bugs/<slug>.md` (same file; never recreate it): fill the Regression test section and set the Outcome. The template is `${CLAUDE_PLUGIN_ROOT}/skills/bug-to-regression/references/bug-note.md`.
 
@@ -35,11 +35,13 @@ python3 "${CLAUDE_PLUGIN_ROOT}/lib/detect_stack.py"
 | **RED_CONFIRMED** | Fails for the bug's reason; refuter HOLDS (or UNVERIFIED, stated in the report and the note) | the test, the bug note |
 | **RED_WRONG_REASON** | Fails for another reason and you could not fix it | the test, marked as not yet valid in the note |
 | **NOT_REPRODUCED** | Could not reproduce | no test (delete any draft); the note with every attempt and its output |
+| **ENV** | The test command could not start (missing dependency, service down); output attached | the output in the bug note |
+| **REFUTED** | The refuter still found the test passing a wrong implementation after two rounds | the test, the refuter's reason in the bug note |
 
 ## Report
 
 ```text
-Outcome:  RED_CONFIRMED | RED_WRONG_REASON | NOT_REPRODUCED
+Outcome:  RED_CONFIRMED | RED_WRONG_REASON | NOT_REPRODUCED | ENV | REFUTED
 Test:     <path>::<name>  (level: unit | API | UI, because ...)
 Red run:  <command> -> <quoted failing line>
 Refuter:  <verdict + one-line reason>

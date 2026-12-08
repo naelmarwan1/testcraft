@@ -41,8 +41,9 @@ Use `single_test_command` with `{path}` and `{name}` filled in.
 
 ## Self-check: the flip
 
-For each test you wrote or changed:
 For a regression test that is expected to fail now, skip the flip: the refuter's regression mode checks it.
+
+For each test you wrote or changed:
 
 1. Change one expected value in the assertion to a wrong one.
 2. Run the single test. It must fail, and the message must show expected vs actual.

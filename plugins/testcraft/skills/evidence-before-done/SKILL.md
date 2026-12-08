@@ -44,8 +44,9 @@ Dispatch the agent with the Agent tool, `subagent_type: "testcraft:test-refuter"
 - the behaviour the test guards, in one sentence,
 - the single-test command,
 - mode: `normal`, or `regression` for a test that is expected to fail now because of a known bug.
+- backup-dir: the directory from `mktemp -d` (see below).
 
-Wait for its verdict before editing any file, and run one refuter at a time. Record `git diff --stat` before dispatch; when it returns, run it again and confirm it matches. If not, the refuter left a mutation: restore it and report it.
+Wait for its verdict before editing any file, and run one refuter at a time. Before dispatch, create a backup directory with `mktemp -d`, pass it to the agent as `backup-dir`, and record `git diff --stat`. When it returns, run `git diff --stat` again. If it differs, or `backup-dir` still holds files, copy each file under `backup-dir` back to the same relative path in the project (never `git checkout`), report it, then delete `backup-dir`.
 
 Act on its verdict:
 - **HOLDS**: report it.

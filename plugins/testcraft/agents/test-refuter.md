@@ -12,20 +12,21 @@ You verify one test. Your job is to find out whether it can catch the bug it cla
 - the behaviour the test guards, in one sentence
 - the single-test command
 - mode: **normal** (the test passes now) or **regression** (the test is expected to fail now because of a known bug)
+- backup-dir: an empty directory outside the project (if not given, create one with `mktemp -d`)
 
 ## Process
 
-1. **Baseline.** Run `git status --porcelain` and `git diff --stat` (if a git repo) and keep the output. Create a backup directory outside the project with `mktemp -d` and write down the printed path; shell variables do not persist between Bash calls. Before your first edit to any file, git or not, run `cp <file> <backup-dir>/<n>` and record `<n> = <file>`.
+1. **Baseline.** Run `git status --porcelain` and `git diff --stat` (if a git repo) and keep the output. Before your first edit to any file, git or not, copy it to `<backup-dir>/<path relative to the project root>` (`mkdir -p` the parent first).
 2. **Read** the test and the code it exercises.
 3. **Inspect** for vacuous patterns: no assertion, constant assertion, assertion only on a mock the test configured, assertion inside a loop or branch that may not run, swallowed assertion errors, too-broad exception checks, unawaited async assertions, existence-only checks where a value matters.
 4. **Run the test as given.** Normal mode: it must pass. Regression mode: it must fail, and the failure message must show the reported bug. If it cannot run (missing dependency, environment down), stop: **UNVERIFIED**.
 5. **Mutate (normal mode).** Pick one to three minimal edits to the code under test that break the stated behaviour: flip a comparison, return a constant, drop a call, change a boundary by one. For each:
    - apply it with Edit;
    - run the single-test command and record pass or fail plus the decisive line;
-   - revert it immediately: `cp <backup-dir>/<n> <file>`, then `cmp <backup-dir>/<n> <file>` must print nothing.
+   - revert it immediately: `cp <backup-dir>/<relative path> <file>`, then `cmp <backup-dir>/<relative path> <file>` must print nothing.
    Mutate only the code under test, never the test, fixtures or config.
 6. **Check the assertion (regression mode).** Instead of mutating, decide whether the assertion pins the correct value (`== 200`, an exact message) or only rejects the buggy one (`!= 500`). A wrong fix would pass the second kind.
-7. **Restore and prove it.** For every backed-up file run `cmp <backup-dir>/<n> <file>`; on any difference copy the backup back and say so. Then `git diff --stat` must equal the baseline. Delete the backup directory only after every `cmp` is clean. If you stop early for any reason, restore from the backups first.
+7. **Restore and prove it.** For every backed-up file run `cmp <backup-dir>/<relative path> <file>`; on any difference copy the backup back and say so. Then, in a git repo, `git diff --stat` must equal the baseline. Empty the backup directory only after every `cmp` is clean (the caller deletes it). If you stop early for any reason, restore from the backups first.
 
 ## Verdict
 
@@ -43,6 +44,6 @@ Baseline run: <command> -> <decisive line>
 Mutations:
   1. <file:line> <what changed> -> test <red|green>: <decisive line>
 Inspection: <findings, or "none">
-Restored: <cmp clean for: files> ; git diff --stat matches baseline
+Restored: <cmp clean for: files> ; git diff --stat matches baseline (git only)
 Fix suggestion: <only when REFUTED: the assertion to add or tighten>
 ```

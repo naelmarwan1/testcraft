@@ -6,7 +6,7 @@ Copy into `.qa/bugs/<slug>.md` and fill every section. Write "unknown" rather th
 # <Bug title>
 
 - Date: <YYYY-MM-DD>
-- Outcome: <REPRODUCED | NOT_REPRODUCED | RED_CONFIRMED | RED_WRONG_REASON>
+- Outcome: <REPRODUCED | NOT_REPRODUCED | RED_CONFIRMED | RED_WRONG_REASON | ENV | REFUTED>
 
 ## Report
 
