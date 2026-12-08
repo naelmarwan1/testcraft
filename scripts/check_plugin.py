@@ -21,17 +21,27 @@ def frontmatter(text: str) -> dict | None:
     if end == -1:
         return None
     fields = {}
-    for line in text[4:end].splitlines():
+    lines = text[4:end].splitlines()
+    for i, line in enumerate(lines):
         key, sep, value = line.partition(":")
         if sep and not line.startswith((" ", "\t")):
-            fields[key.strip()] = value.strip().strip("\"'")
+            value = value.strip()
+            if value in ("", ">", "|", ">-", "|-", ">+", "|+"):
+                cont = []
+                for nxt in lines[i + 1:]:
+                    if not nxt.startswith((" ", "\t")) and nxt.strip():
+                        break
+                    if nxt.strip():
+                        cont.append(nxt.strip())
+                value = " ".join(cont)
+            fields[key.strip()] = value.strip("\"'")
     return fields
 
 
 def check(plugin: Path) -> list:
     problems = []
     for doc in sorted(list(plugin.glob("skills/*/SKILL.md")) + list(plugin.glob("agents/*.md"))):
-        fields = frontmatter(doc.read_text(encoding="utf-8"))
+        fields = frontmatter(doc.read_text(encoding="utf-8-sig"))
         if fields is None:
             problems.append(f"{doc}: no frontmatter")
             continue
@@ -39,8 +49,8 @@ def check(plugin: Path) -> list:
             if not fields.get(key):
                 problems.append(f"{doc}: frontmatter missing {key}")
     for path in sorted(p for p in plugin.rglob("*") if p.is_file() and p.suffix in (".md", ".json")):
-        for match in REF.finditer(path.read_text(encoding="utf-8")):
-            target = match.group(1).rstrip(".,;:")
+        for match in REF.finditer(path.read_text(encoding="utf-8-sig")):
+            target = match.group(1).rstrip(".,;:*>]")
             if any(c in target for c in "<>{}*"):
                 continue
             if not (plugin / target).exists():

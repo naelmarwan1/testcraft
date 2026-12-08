@@ -26,6 +26,12 @@ class SessionStartTest(unittest.TestCase):
         self.assertEqual(out["hookSpecificOutput"]["hookEventName"], "SessionStart")
         self.assertEqual(out["hookSpecificOutput"]["additionalContext"], "# Rules\nLoad things.")
 
+    def test_bom_prefixed_skill(self):
+        path = self.dir / "SKILL.md"
+        path.write_bytes(b"\xef\xbb\xbf---\nname: x\ndescription: y\n---\n\n# Rules\n")
+        out = json.loads(session_start.build_output(path))
+        self.assertEqual(out["hookSpecificOutput"]["additionalContext"], "# Rules")
+
     def test_missing_file_outputs_nothing(self):
         self.assertIsNone(session_start.build_output(self.dir / "nope.md"))
 

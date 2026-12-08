@@ -3,7 +3,7 @@ import json
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -19,6 +19,23 @@ more</error></testcase>
 </testsuite></testsuites>"""
 
 
+PLAYWRIGHT = """<testsuites><testsuite name="cart.spec.ts">
+<testcase name="adds item" classname="cart.spec.ts"><failure message="cart.spec.ts:10:5 adds item" type="FAILURE"><![CDATA[  [chromium] \u203a cart.spec.ts:10:5 \u203a adds item \u2500\u2500\u2500\u2500
+
+    Error: page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3000/cart
+]]></failure></testcase>
+<testcase name="removes item" classname="cart.spec.ts"><failure message="cart.spec.ts:22:5 removes item" type="FAILURE"><![CDATA[  [chromium] \u203a cart.spec.ts:22:5 \u203a removes item \u2500\u2500\u2500\u2500
+
+    Error: page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/cart
+]]></failure></testcase>
+</testsuite></testsuites>"""
+
+GO = """<testsuites><testsuite name="shop">
+<testcase classname="shop" name="TestTotal"><failure message="Failed" type=""><![CDATA[    cart_test.go:42: expected 3, got 4]]></failure></testcase>
+<testcase classname="shop" name="TestDB"><failure message="FAILURE" type=""><![CDATA[    db_test.go:12: dial tcp 127.0.0.1:5432: connect: connection refused]]></failure></testcase>
+</testsuite></testsuites>"""
+
+
 class NormalizeTest(unittest.TestCase):
     def test_numbers_collapse(self):
         self.assertEqual(signatures.normalize("Timeout 5000ms exceeded"), "Timeout <N>ms exceeded")
@@ -30,6 +47,29 @@ class NormalizeTest(unittest.TestCase):
 
     def test_paths(self):
         self.assertEqual(signatures.normalize("FileNotFoundError: /tmp/run-1/data.json"), "FileNotFoundError: <PATH>")
+
+    def test_paths_only_with_extension(self):
+        n = signatures.normalize
+        self.assertNotEqual(n("GET /api/users returned 500"), n("GET /api/orders returned 500"))
+        self.assertNotEqual(n("expected application/json got text/html"), n("expected text/html got application/json"))
+        self.assertNotEqual(n("toHaveURL(/dashboard/)"), n("toHaveURL(/login/)"))
+        self.assertEqual(n("bad C:\\work\\a\\b.txt"), "bad <PATH>")
+        self.assertEqual(n("bad tests/test_a.py"), "bad <PATH>")
+        self.assertEqual(n("get http://localhost:3000/x"), "get http://localhost:<N>/x")
+
+    def test_mixed_ids(self):
+        n = signatures.normalize
+        self.assertEqual(n("cus_Q8x7Lm2KpZ"), n("cus_A1b2C3d4E5"))
+        self.assertEqual(n("req_8f3a2b1c"), n("req_ab12cd34"))
+        self.assertEqual(n("user 12345678901"), n("user 123456789012"))
+        self.assertIn("opentest4j", n("org.opentest4j.AssertionFailedError: x"))
+        self.assertIn("Base64Encoder", n("Base64Encoder failed"))
+
+    def test_http_status_codes_kept(self):
+        n = signatures.normalize
+        self.assertNotEqual(n("AssertionError: assert 404 == 200"), n("AssertionError: assert 500 == 200"))
+        self.assertNotEqual(n("expected status 401 but was 403"), n("expected status 401 but was 200"))
+        self.assertEqual(n("Timeout 500ms exceeded"), "Timeout <N>ms exceeded")
 
     def test_multiline_uses_first_non_empty_line(self):
         self.assertEqual(signatures.normalize("\n  AssertionError: x\n  at foo (a.js:1)"), "AssertionError: x")
@@ -60,6 +100,29 @@ class ClusterTest(unittest.TestCase):
         self.assertEqual(clusters[0]["tests"], ["a", "b"])
 
 
+class RobustnessTest(unittest.TestCase):
+    def test_cluster_skips_non_dicts(self):
+        clusters = signatures.cluster([1, {"test": "a", "message": "x"}])
+        self.assertEqual([c["count"] for c in clusters], [1])
+
+    def test_main_invalid_xml_returns_1(self):
+        with tempfile.TemporaryDirectory() as d:
+            bad = Path(d) / "bad.xml"
+            bad.write_text("<not xml", encoding="utf-8")
+            err = io.StringIO()
+            with redirect_stderr(err):
+                code = signatures.main(["--junit", str(bad)])
+        self.assertEqual(code, 1)
+        self.assertTrue(err.getvalue().startswith("signatures: "))
+
+    def test_main_non_list_json_returns_1(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "f.json"
+            f.write_text('{"a": 1}', encoding="utf-8")
+            with redirect_stderr(io.StringIO()):
+                self.assertEqual(signatures.main([str(f)]), 1)
+
+
 class JunitTest(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -72,8 +135,21 @@ class JunitTest(unittest.TestCase):
     def test_parses_failures_and_errors_only(self):
         self.assertEqual(signatures.parse_junit(str(self.report)), [
             {"test": "tests.test_cart.test_total", "message": "assert 3 == 4", "kind": "failure"},
-            {"test": "tests.test_db.test_conn", "message": "ConnectionRefusedError: refused\nmore", "kind": "error"},
+            {"test": "tests.test_db.test_conn", "message": "ConnectionRefusedError: refused", "kind": "error"},
         ])
+
+    def _clusters(self, xml):
+        self.report.write_text(xml, encoding="utf-8")
+        return signatures.cluster(signatures.parse_junit(str(self.report)))
+
+    def test_playwright_same_error_one_cluster(self):
+        clusters = self._clusters(PLAYWRIGHT)
+        self.assertEqual(len(clusters), 1)
+        self.assertEqual(clusters[0]["count"], 2)
+
+    def test_go_two_clusters(self):
+        clusters = self._clusters(GO)
+        self.assertEqual(len(clusters), 2)
 
     def test_cli_junit(self):
         out = io.StringIO()

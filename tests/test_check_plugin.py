@@ -60,6 +60,25 @@ class CheckPluginTest(unittest.TestCase):
         self.assertIn("hooks/x.py", problems[0])
         self.assertNotIn('\\"', problems[0])
 
+    def test_trailing_markdown_punctuation_is_stripped(self):
+        for wrapped in ("**${CLAUDE_PLUGIN_ROOT}/gone.md**", "<${CLAUDE_PLUGIN_ROOT}/gone.md>"):
+            self.write_skill(GOOD.replace("${CLAUDE_PLUGIN_ROOT}/skills/demo/references/notes.md", "") + wrapped + "\n")
+            problems = check_plugin.check(self.plugin)
+            self.assertEqual(len(problems), 1, wrapped)
+            self.assertIn("gone.md", problems[0])
+        self.write_skill(GOOD + "[${CLAUDE_PLUGIN_ROOT}/skills/demo/references/notes.md]\n")
+        self.assertEqual(check_plugin.check(self.plugin), [])
+
+    def test_folded_description(self):
+        self.write_skill("---\nname: demo\ndescription: >\n  Does a thing.\n  More.\n---\nbody\n")
+        self.assertEqual(check_plugin.check(self.plugin), [])
+        self.write_skill("---\nname: demo\ndescription: >\n---\nbody\n")
+        self.assertIn("missing description", check_plugin.check(self.plugin)[0])
+
+    def test_bom_frontmatter(self):
+        (self.skill / "SKILL.md").write_bytes(b"\xef\xbb\xbf" + GOOD.encode("utf-8"))
+        self.assertEqual(check_plugin.check(self.plugin), [])
+
     def test_main_exit_code(self):
         self.write_skill("---\nname: demo\n---\n")
         out = io.StringIO()

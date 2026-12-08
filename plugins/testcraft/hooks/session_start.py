@@ -22,7 +22,7 @@ def strip_frontmatter(text: str) -> str:
 
 def build_output(path: Path) -> str | None:
     try:
-        text = path.read_text(encoding="utf-8")
+        text = path.read_text(encoding="utf-8-sig")
     except OSError:
         return None
     body = strip_frontmatter(text).strip()
@@ -34,11 +34,11 @@ def build_output(path: Path) -> str | None:
 def main(path: Path = SKILL) -> int:
     try:
         output = build_output(path)
+        if output:
+            print(output)
     except Exception as exc:  # fail open: never break session start
         print(f"testcraft session_start: {exc!r}", file=sys.stderr)
         return 0
-    if output:
-        print(output)
     return 0
 
 
