@@ -1,0 +1,10 @@
+{
+  "name": "testcraft",
+  "version": "0.0.1",
+  "description": "QA discipline for AI coding agents: evidence before done, no vacuous asserts, no sleeps or blind retries, reproduce first, reuse first, plus test design, failure triage and bug-to-regression workflows.",
+  "author": {
+    "name": "Nael Marwan"
+  },
+  "license": "MIT",
+  "keywords": ["qa", "testing", "test-automation", "sdet", "flaky-tests"]
+}

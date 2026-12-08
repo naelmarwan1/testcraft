@@ -1,0 +1,14 @@
+{
+  "name": "testcraft",
+  "owner": {
+    "name": "Nael Marwan"
+  },
+  "plugins": [
+    {
+      "name": "testcraft",
+      "source": "./plugins/testcraft",
+      "description": "QA discipline for AI coding agents: evidence before done, no vacuous asserts, no sleeps or blind retries, reproduce first, reuse first, plus test design, failure triage and bug-to-regression workflows.",
+      "category": "testing"
+    }
+  ]
+}
