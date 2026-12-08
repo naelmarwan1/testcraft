@@ -13,15 +13,14 @@ import sys
 from collections import Counter, namedtuple
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
-import detect_stack  # noqa: E402
+LIB = str(Path(__file__).resolve().parent.parent / "lib")
 
 Violation = namedtuple("Violation", "lineno text kind skill needs_reason")
 
 FOCUS, WAIT, SKIP = "focused test", "fixed wait", "new skip"
 RULES = [
-    (FOCUS, re.compile(r"\b(?:it|test|describe|context|suite)\.only\("), "evidence-before-done"),
-    (FOCUS, re.compile(r"\bf(?:it|describe)\("), "evidence-before-done"),
+    (FOCUS, re.compile(r"\b(?:it|test|describe|context|suite)(?:\.\w+)*\.only\b"), "evidence-before-done"),
+    (FOCUS, re.compile(r"(?<![\w.$])(?<!def )(?<!function )f(?:it|describe)\("), "evidence-before-done"),
     (WAIT, re.compile(r"\btime\.sleep\("), "no-sleep-no-retry"),
     (WAIT, re.compile(r"\bThread\.sleep\("), "no-sleep-no-retry"),
     (WAIT, re.compile(r"\bwaitForTimeout\("), "no-sleep-no-retry"),
@@ -30,8 +29,8 @@ RULES = [
     (SKIP, re.compile(r"@pytest\.mark\.(?:skip\w*|xfail)\b"), "no-sleep-no-retry"),
     (SKIP, re.compile(r"\bpytest\.skip\("), "no-sleep-no-retry"),
     (SKIP, re.compile(r"@(?:Disabled|Ignore)\b"), "no-sleep-no-retry"),
-    (SKIP, re.compile(r"\b(?:it|test|describe|context|suite)\.skip\("), "no-sleep-no-retry"),
-    (SKIP, re.compile(r"\bx(?:it|describe)\("), "no-sleep-no-retry"),
+    (SKIP, re.compile(r"\b(?:it|test|describe|context|suite)(?:\.\w+)*\.skip\b"), "no-sleep-no-retry"),
+    (SKIP, re.compile(r"(?<![\w.$])(?<!def )(?<!function )x(?:it|describe)\("), "no-sleep-no-retry"),
     (SKIP, re.compile(r"\bt\.Skip\("), "no-sleep-no-retry"),
 ]
 ALLOW = re.compile(r"testcraft:\s*allow\b(.*)")
@@ -80,13 +79,17 @@ def added_lines(tool_name: str, tool_input: dict, current: str | None) -> list:
     if tool_name == "Write":
         return [(i + 1, line) for i, line in _new_lines(current or "", tool_input.get("content", ""))]
     edits = tool_input.get("edits") if tool_name == "MultiEdit" else [tool_input]
-    out = []
+    # Diff whole lines of the resulting file so an edit inside a line keeps its trailing allow comment.
+    content, fragments = current, []
     for edit in edits or []:
         old, new = edit.get("old_string", ""), edit.get("new_string", "")
-        start = None
-        if current and old and old in current:
-            start = current[:current.index(old)].count("\n") + 1
-        out.extend((start + i if start else None, line) for i, line in _new_lines(old, new))
+        if content is not None and old and old in content:
+            content = content.replace(old, new) if edit.get("replace_all") else content.replace(old, new, 1)
+        else:
+            fragments.extend((None, line) for _, line in _new_lines(old, new))
+    out = fragments
+    if current is not None:
+        out = [(i + 1, line) for i, line in _new_lines(current, content)] + fragments
     return out
 
 
@@ -98,7 +101,7 @@ def violations(lines: list, extra_block_patterns: list, allow_patterns: list) ->
         if any(rx.search(text) for rx in allowed):
             continue
         allow = ALLOW.search(text)
-        if allow and allow.group(1).strip():
+        if allow and allow.group(1).strip().rstrip("*/}->").strip():
             continue
         for kind, rx, skill in rules:
             if rx.search(text):
@@ -131,8 +134,10 @@ def check(payload: dict, stderr) -> int:
     file_path = tool_input.get("file_path")
     if not file_path:
         return 0
-    root = Path(payload.get("cwd") or os.getcwd())
+    root = Path(os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd") or os.getcwd())
     path = Path(file_path) if Path(file_path).is_absolute() else root / file_path
+    sys.path.insert(0, LIB)
+    import detect_stack  # inside check() so a broken lib fails open in main()
     stack = detect_stack.detect(root)
     guard = stack["guard"]
     if not guard["enabled"]:

@@ -1,5 +1,7 @@
 import io
 import json
+import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -49,7 +51,13 @@ class AddedLinesTest(unittest.TestCase):
 
     def test_multiedit_collects_all_edits(self):
         edits = {"edits": [{"old_string": "one", "new_string": "one\nnew1"}, {"old_string": "two", "new_string": "new2"}]}
-        self.assertEqual(guard_tests.added_lines("MultiEdit", edits, "one\ntwo\n"), [(2, "new1"), (2, "new2")])
+        self.assertEqual(guard_tests.added_lines("MultiEdit", edits, "one\ntwo\n"), [(2, "new1"), (3, "new2")])
+
+    def test_edit_diffs_whole_lines_so_allow_comment_survives(self):
+        current = "    time.sleep(2)  # testcraft: allow verifies debounce\n"
+        edit = {"old_string": "time.sleep(2)", "new_string": "time.sleep(3)"}
+        lines = guard_tests.added_lines("Edit", edit, current)
+        self.assertEqual(lines, [(1, "    time.sleep(3)  # testcraft: allow verifies debounce")])
 
     def test_edit_when_old_string_not_found_has_no_line_number(self):
         lines = guard_tests.added_lines("Edit", {"old_string": "zzz", "new_string": "time.sleep(1)"}, "abc")
@@ -75,12 +83,25 @@ BLOCKED = [
     ("test.skip('x', () => {})", "new skip"),
     ("xit('x', () => {})", "new skip"),
     ("xdescribe('x', () => {})", "new skip"),
+    ("  xit('x', () => {})", "new skip"),
+    ("test.only.each([[1]])('x', fn)", "focused test"),
+    ("test.describe.serial.only('x', fn)", "focused test"),
+    ("it.concurrent.only('x', fn)", "focused test"),
+    ("test.skip.each([[1]])('x', fn)", "new skip"),
+    ("Thread.sleep(500); /* testcraft: allow */", "fixed wait"),
+    ("Thread.sleep(500); {/* testcraft: allow */}", "fixed wait"),
     ('    t.Skip("later")', "new skip"),
 ]
 NOT_BLOCKED = [
     "cy.wait('@getUsers')",
     "await expect(page.getByRole('button')).toBeVisible()",
     "items.stream().skip(1)",
+    "result.skipped",
+    "model.fit(X, y)",
+    "clf = est.fit(X)",
+    "    def fit(self, X):",
+    "function fit(a) {",
+    "Thread.sleep(500); /* testcraft: allow verifies retry backoff */",
     "def test_profit():",
     "time.sleep(2)  # testcraft: allow verifies the 2s debounce",
 ]
@@ -105,6 +126,10 @@ class ViolationsTest(unittest.TestCase):
         self.assertEqual([v.kind for v in found], ["fixed wait"])
         self.assertTrue(found[0].needs_reason)
 
+    def test_comment_closer_is_not_a_reason(self):
+        found = guard_tests.violations([(1, "Thread.sleep(500); /* testcraft: allow */")], [], [])
+        self.assertTrue(found[0].needs_reason)
+
     def test_profile_allow_pattern(self):
         self.assertEqual(self.kinds("time.sleep(0)", allow=[r"time\.sleep\(0\)"]), [])
 
@@ -118,6 +143,9 @@ class CheckTest(unittest.TestCase):
         self.root = Path(self._tmp.name)
         (self.root / "pytest.ini").write_text("[pytest]\n", encoding="utf-8")
         (self.root / "tests").mkdir()
+        patcher = mock.patch.dict(os.environ, {"CLAUDE_PROJECT_DIR": str(self.root)})
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def tearDown(self):
         self._tmp.cleanup()
@@ -161,6 +189,19 @@ class CheckTest(unittest.TestCase):
         code, _ = self.run_check("Write", {"file_path": str(self.root / "tests" / "test_a.py"), "content": "time.sleep(1)\n"})
         self.assertEqual(code, 2)
 
+    def test_edit_of_allowed_line_does_not_block(self):
+        path = self.root / "tests" / "test_a.py"
+        path.write_text("    time.sleep(2)  # testcraft: allow verifies debounce\n", encoding="utf-8")
+        code, _ = self.run_check("Edit", {"file_path": str(path), "old_string": "time.sleep(2)", "new_string": "time.sleep(3)"})
+        self.assertEqual(code, 0)
+
+    def test_project_dir_env_beats_moved_cwd(self):
+        (self.root / ".qa").mkdir()
+        (self.root / ".qa" / "profile.json").write_text(json.dumps({"guard": {"enabled": False}}), encoding="utf-8")
+        payload = {"tool_name": "Write", "cwd": str(self.root / "tests"),
+                   "tool_input": {"file_path": str(self.root / "tests" / "test_a.py"), "content": "time.sleep(1)\n"}}
+        self.assertEqual(guard_tests.check(payload, io.StringIO()), 0)
+
     def test_ignores_other_tools(self):
         code, _ = self.run_check("Bash", {"command": "sleep 5"})
         self.assertEqual(code, 0)
@@ -173,6 +214,28 @@ class MainTest(unittest.TestCase):
             code = guard_tests.main()
         self.assertEqual(code, 0)
         self.assertIn("internal error", err.getvalue())
+
+
+class SubprocessTest(unittest.TestCase):
+    def run_hook(self, stdin, tmp, cwd):
+        env = {**os.environ, "CLAUDE_PROJECT_DIR": str(tmp)}
+        return subprocess.run([sys.executable, str(ROOT / "plugins/testcraft/hooks/guard_tests.py")],
+                              input=stdin, capture_output=True, text=True, cwd=cwd, env=env)
+
+    def test_blocks_from_other_cwd(self):
+        with tempfile.TemporaryDirectory() as d:
+            tmp = Path(d)
+            (tmp / "pytest.ini").write_text("[pytest]\n", encoding="utf-8")
+            (tmp / "tests").mkdir()
+            payload = {"tool_name": "Write", "cwd": str(tmp / "tests"),
+                       "tool_input": {"file_path": str(tmp / "tests" / "test_x.py"), "content": "time.sleep(1)\n"}}
+            r = self.run_hook(json.dumps(payload), tmp, tmp / "tests")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("fixed wait", r.stderr)
+
+    def test_bad_json_fails_open(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(self.run_hook("not json", Path(d), d).returncode, 0)
 
 
 if __name__ == "__main__":

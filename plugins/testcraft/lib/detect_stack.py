@@ -15,7 +15,8 @@ JS_GLOBS = [
     "**/*.test.ts", "**/*.test.tsx", "**/*.test.js", "**/*.test.jsx",
     "**/*.spec.ts", "**/*.spec.tsx", "**/*.spec.js", "**/*.spec.jsx",
 ]
-JAVA_GLOBS = ["**/src/test/**/*Test.java", "**/src/test/**/*Tests.java", "**/src/test/**/*IT.java"]
+JAVA_GLOBS = ["**/src/test/**/*Test.java", "**/src/test/**/*Tests.java", "**/src/test/**/*IT.java",
+             "**/src/test/**/*Test.kt", "**/src/test/**/*Tests.kt"]
 MAVEN = ("mvn test", "mvn test -Dtest={name}")
 GRADLE = ("./gradlew test", "./gradlew test --tests {name}")
 

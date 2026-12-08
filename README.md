@@ -20,6 +20,7 @@ QA discipline for AI coding agents. testcraft is a Claude Code plugin that makes
 
 - The guard inspects edits made through Claude Code's edit tools. Edits made through shell commands (`sed`, heredocs) are not inspected.
 - If the guard itself hits an internal error, it allows the edit. A testcraft bug never blocks your work.
+- Profile `test_globs` support `*`, `?` and `**/` only (no `{a,b}` braces or leading `./`).
 
 ## License
 

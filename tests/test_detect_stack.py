@@ -83,6 +83,7 @@ class DetectStackTest(unittest.TestCase):
         result = detect_stack.detect(self.root)
         self.assertEqual(result["framework"], "junit")
         self.assertEqual(result["language"], "java")
+        self.assertIn("**/src/test/**/*Test.kt", result["test_globs"])
         self.assertEqual(result["test_command"], "mvn test")
         self.assertEqual(result["single_test_command"], "mvn test -Dtest={name}")
 
