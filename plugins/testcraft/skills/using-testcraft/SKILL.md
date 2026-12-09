@@ -11,11 +11,13 @@ testcraft makes test work trustworthy. Before each action below, load the named 
 
 | Before you... | Load |
 |---|---|
-| say tests pass, a bug is fixed, or a test is valid | `testcraft:evidence-before-done` |
-| write or change an assertion | `testcraft:no-vacuous-asserts` |
+| say tests pass, a bug is fixed or a test is valid, or report back on any task that added or changed tests | `testcraft:evidence-before-done` |
+| write a new test, or write or change an assertion | `testcraft:no-vacuous-asserts` |
 | add a sleep, retry, longer timeout or skip, or touch a flaky test | `testcraft:no-sleep-no-retry` |
 | change code or tests because of a reported bug | `testcraft:repro-first` |
 | write a fixture, helper, page object, factory or step | `testcraft:reuse-first` |
+
+Writing a new test usually takes three: `reuse-first` before the code, `no-vacuous-asserts` while writing it, `evidence-before-done` before you report.
 
 ## Workflows: load when the user asks for this work
 

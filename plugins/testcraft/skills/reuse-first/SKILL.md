@@ -33,3 +33,5 @@ Searched: <patterns and folders>
 Found:   <path:line of candidates, or "nothing relevant">
 Chose:   reuse | extend | new - <one-line reason>
 ```
+
+If you are writing a test, `testcraft:no-vacuous-asserts` and `testcraft:evidence-before-done` come next.

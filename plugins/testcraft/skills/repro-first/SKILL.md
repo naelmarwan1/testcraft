@@ -28,3 +28,5 @@ A fix for a bug you have not seen is a guess.
 ## Self-check
 
 Your report contains the reproduction command or steps and the quoted output showing the bug, or the NOT_REPRODUCED list of attempts.
+
+If you go on to fix the bug, load `testcraft:evidence-before-done` before you report the fix: the same command must now show the expected result.
