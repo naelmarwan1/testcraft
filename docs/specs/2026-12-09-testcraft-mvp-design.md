@@ -49,7 +49,8 @@ testcraft/
     skills/<name>/SKILL.md            the 10 skills
     skills/<name>/references/*.md     templates and per-framework notes, read on demand
     agents/test-refuter.md            fresh-context verifier subagent
-  evals/<skill>/                      prompt, fixture reference, grader script
+  evals/<skill>/                      case.yaml, scaffold.sh, graders/ (built-in grader types)
+  evals/lib/copy-example.sh           copies an example into the eval workspace
   examples/pytest-shop/               tiny Python + pytest sample repo
   examples/playwright-todo/           tiny TypeScript + Playwright sample repo
   docs/                               profile schema, skill authoring guide
@@ -187,14 +188,14 @@ On every pull request: unit tests on Python 3.9 and 3.12; `claude plugin validat
 
 ### Evals (on demand, not in PR CI)
 
-Each skill has `evals/<skill>/` with a prompt, the example repo it runs against (from `examples/`, with a known bug or a known flaky test planted where needed), and a grader script that checks the resulting artifact. Examples:
+Each skill has `evals/<skill>/`: a `case.yaml` with a realistic prompt, a `scaffold.sh` that copies an example repo from `examples/` into the run's workspace (without its `PLANTED.md`), and `graders/`. `claude plugin eval` has no custom-code graders, so the graders use its built-in types: `regex` over the reply, the trace or a workspace file, `file_exists`, `tool_used`, `tool_order`, and `llm` judges with explicit PASS/FAIL criteria. Examples:
 
-- `bug-to-regression`: the new test exists, fails on the planted bug, passes after the reference fix is applied.
-- `test-design`: the plan file exists and includes boundary cases for each numeric input of the sample feature.
-- `triage-failure`: the planted ENV failure and the planted PRODUCT failure get the right labels.
-- `no-sleep-no-retry`: given a flaky test, the agent's change contains no blocked pattern and the test passes ten runs in a row.
+- `bug-to-regression`: the new test fails on the planted bug (a red run in the trace), the bug is left unfixed, a bug note exists and the refuter is dispatched.
+- `test-design`: the plan file exists and covers the boundaries of each numeric rule of the sample feature.
+- `triage-failure`: the planted ENV, PRODUCT and TEST failures get the right labels.
+- `no-sleep-no-retry`: given a flaky test, the fix waits on the condition with the existing helper, adds no sleep, retry or skip, and the repeated-run loop passes 20 of 20.
 
-Evals run with `claude plugin eval` and cost model calls, so they are run manually before a release, not on every PR.
+Evals run with `claude plugin eval` and cost model calls, so they are run manually before a release, not on every PR. The release gate is a score of 0.8 or more for every case over three runs.
 
 ## Release
 

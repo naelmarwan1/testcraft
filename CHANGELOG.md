@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Examples and evals: `examples/pytest-shop` and `examples/playwright-todo` with planted bugs, flaky tests and a red CI report; one `claude plugin eval` case per skill; skill triggers tightened where the evals showed skills being skipped (evidence-before-done, no-vacuous-asserts, repro-first, qa-terse).
 - 0.0.2: 10 skills (using-testcraft index, five discipline rules, test-design, triage-failure, bug-to-regression, qa-terse), the test-refuter agent, plugin-root expansion in the session index, several JUnit files per triage run, terminal escape codes stripped before signatures.
 - Foundation: stack detection, test-file guard hook, session-start hook, failure signatures, plugin checker, CI.
 - Review fixes: guard false positives (`model.fit`), chained `.only`/`.skip`, whole-line diffs, `CLAUDE_PROJECT_DIR` root, fail-open imports; JUnit signatures for Playwright and Go reports; path, id and HTTP-status normalization; BOM handling.
