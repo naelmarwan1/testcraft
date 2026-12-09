@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- 0.0.2: 10 skills (using-testcraft index, five discipline rules, test-design, triage-failure, bug-to-regression, qa-terse), the test-refuter agent, plugin-root expansion in the session index, several JUnit files per triage run, terminal escape codes stripped before signatures.
 - Foundation: stack detection, test-file guard hook, session-start hook, failure signatures, plugin checker, CI.
 - Review fixes: guard false positives (`model.fit`), chained `.only`/`.skip`, whole-line diffs, `CLAUDE_PROJECT_DIR` root, fail-open imports; JUnit signatures for Playwright and Go reports; path, id and HTTP-status normalization; BOM handling.
 - Known gaps: signature rules can over-match some tokens (`test_case_123`, MIME types with `+`, `expected:<200> but was:<500>`); Kotlin projects report language "java".

@@ -120,7 +120,7 @@ These encode rules the agent follows during any test-related work. `using-testcr
 - Input: a bug description (pasted, or a markdown file).
 - Process: run `repro-first`; write the smallest test at the lowest level that reproduces the bug (unit over API over UI); run it; require it to fail for the stated reason, meaning the failure message matches the bug, not an unrelated error; call `test-refuter`.
 - Output: the test file, plus `.qa/bugs/<slug>.md` with the description, reproduction steps, test path, the red run's command and output, and the refuter verdict.
-- Outcomes: **RED_CONFIRMED** (test fails for the bug's reason; ready for a fix), **NOT_REPRODUCED** (could not get red; the test is deleted, output kept in the note), **RED_WRONG_REASON** (fails for another reason; the agent fixes the test or reports why it cannot).
+- Outcomes: **RED_CONFIRMED** (test fails for the bug's reason; ready for a fix), **NOT_REPRODUCED** (could not get red; the test is deleted, output kept in the note), **RED_WRONG_REASON** (fails for another reason; the agent fixes the test or reports why it cannot), **ENV** (the test command could not start), **REFUTED** (the refuter still beats the test after two rounds).
 - Rule: it does not fix the bug. Fixing is the user's next step, after which `evidence-before-done` applies.
 
 ### Output mode
@@ -133,8 +133,8 @@ These encode rules the agent follows during any test-related work. `using-testcr
 ### Agent
 
 `test-refuter`
-- A subagent with fresh context and read plus run access only (Read, Grep, Glob, Bash).
-- Input: the test path, the behavior it claims to guard, and the run command.
+- A subagent with fresh context and tools Read, Grep, Glob, Bash, Edit (Edit only for temporary mutations it reverts).
+- Input: the test path, the behavior it claims to guard, the run command, mode (normal | regression), and backup-dir.
 - Task: try to show the test would pass when that behavior is broken: inspect for vacuous or over-mocked assertions, and where safe, apply a temporary mutation to the code under test, run the test, then revert.
 - Output: **HOLDS** or **REFUTED**, with the mutation or reasoning that decided it, or **UNVERIFIED** with the reason when it could not run the test.
 - Rule: it always restores any file it mutated and reports `git diff --stat` afterwards to prove it.

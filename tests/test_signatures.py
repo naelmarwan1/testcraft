@@ -37,6 +37,15 @@ GO = """<testsuites><testsuite name="shop">
 
 
 class NormalizeTest(unittest.TestCase):
+    def test_ansi_codes_stripped(self):
+        self.assertEqual(
+            signatures.normalize("\x1b[31mAssertionError: expected 3, got 4\x1b[39m"),
+            signatures.normalize("AssertionError: expected 3, got 4"),
+        )
+        a = signatures.normalize("\x1b[2mexpect(received).toBe(expected)\x1b[22m\n\nExpected: 3")
+        b = signatures.normalize("\x1b[2mexpect(received).toBe(expected)\x1b[22m\n\nExpected: \"admin\"")
+        self.assertNotEqual(a, b)
+
     def test_numbers_collapse(self):
         self.assertEqual(signatures.normalize("Timeout 5000ms exceeded"), "Timeout <N>ms exceeded")
         self.assertEqual(signatures.normalize("Timeout 5000ms exceeded"), signatures.normalize("Timeout 30000ms exceeded"))
@@ -178,6 +187,19 @@ class JunitTest(unittest.TestCase):
             code = signatures.main(["--junit", str(self.report)])
         self.assertEqual(code, 0)
         self.assertEqual(len(json.loads(out.getvalue())), 2)
+
+    def test_cli_accepts_several_junit_files(self):
+        one = Path(self._tmp.name) / "TEST-a.xml"
+        two = Path(self._tmp.name) / "TEST-b.xml"
+        body = '<testsuite><testcase classname="{0}" name="t"><failure message="boom 42"/></testcase></testsuite>'
+        one.write_text(body.format("a"), encoding="utf-8")
+        two.write_text(body.format("b"), encoding="utf-8")
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = signatures.main(["--junit", str(one), str(two)])
+        self.assertEqual(code, 0)
+        clusters = json.loads(out.getvalue())
+        self.assertEqual([(c["count"], c["tests"]) for c in clusters], [(2, ["a.t", "b.t"])])
 
 
 if __name__ == "__main__":

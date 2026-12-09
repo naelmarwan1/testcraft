@@ -2,7 +2,7 @@
 """Normalize test failure messages into signatures and cluster failures by signature.
 
 Usage:
-  signatures.py --junit report.xml   parse a JUnit XML report
+  signatures.py --junit a.xml [b.xml ...]   parse one or more JUnit XML reports
   signatures.py failures.json        a JSON list of {"test": ..., "message": ...}
   signatures.py < failures.json      the same, from stdin
 Prints a JSON list of clusters {"signature", "count", "tests"}, largest first.
@@ -16,6 +16,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 MAX_LEN = 200
+ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 # Order matters: specific shapes first, bare numbers last.
 REPLACEMENTS = [
     (re.compile(r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b", re.I), "<ID>"),
@@ -32,6 +33,7 @@ STATUS_LINE = re.compile(r"\b(status|http|code)\b|==|!=", re.I)
 
 
 def normalize(message: str) -> str:
+    message = ANSI.sub("", message)
     parts = [part.strip() for part in message.splitlines() if part.strip()]
     line = parts[0] if parts else ""
     if line.startswith("expect(") and len(parts) > 1:  # Jest/Vitest/Playwright matcher header: the value line tells failures apart
@@ -97,11 +99,11 @@ def parse_junit(path: str) -> list:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Cluster test failures by normalized signature.")
     parser.add_argument("failures", nargs="?", help="JSON file with a list of {test, message}")
-    parser.add_argument("--junit", help="JUnit XML report")
+    parser.add_argument("--junit", nargs="+", help="one or more JUnit XML reports")
     args = parser.parse_args(argv)
     try:
         if args.junit:
-            failures = parse_junit(args.junit)
+            failures = [f for path in args.junit for f in parse_junit(path)]
         elif args.failures:
             with open(args.failures, encoding="utf-8") as fh:
                 failures = json.load(fh)

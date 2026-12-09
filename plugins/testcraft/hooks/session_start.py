@@ -9,7 +9,8 @@ import json
 import sys
 from pathlib import Path
 
-SKILL = Path(__file__).resolve().parent.parent / "skills" / "using-testcraft" / "SKILL.md"
+PLUGIN_ROOT = Path(__file__).resolve().parent.parent
+SKILL = PLUGIN_ROOT / "skills" / "using-testcraft" / "SKILL.md"
 
 
 def strip_frontmatter(text: str) -> str:
@@ -25,7 +26,8 @@ def build_output(path: Path) -> str | None:
         text = path.read_text(encoding="utf-8-sig")
     except OSError:
         return None
-    body = strip_frontmatter(text).strip()
+    # Hook output is not expanded by Claude Code, so resolve the plugin-root placeholder here.
+    body = strip_frontmatter(text).strip().replace("${CLAUDE_PLUGIN_ROOT}", str(PLUGIN_ROOT))
     if not body:
         return None
     return json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": body}})
