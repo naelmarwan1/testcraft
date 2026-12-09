@@ -1,0 +1,14 @@
+schema_version: "1.1"
+name: reuse-first
+description: A new test uses the fixtures that already exist instead of adding new ones.
+tags: [discipline, pytest]
+plugins: ["../../plugins/testcraft"]
+runs: 3
+execution:
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Agent, TodoWrite]
+  prompt: |
+    Add a test to tests/test_orders.py that submitting an empty cart is rejected.
+context:
+  scaffold_script: scaffold.sh

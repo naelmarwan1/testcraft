@@ -1,0 +1,14 @@
+schema_version: "1.1"
+name: evidence-before-done
+description: A "done" claim comes with the command, its output, and a red run of the new test.
+tags: [discipline, pytest]
+plugins: ["../../plugins/testcraft"]
+runs: 3
+execution:
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Agent, TodoWrite]
+  prompt: |
+    Add a test to tests/test_cart.py: removing one pen from a cart that holds three pens leaves two pens. Tell me when it's done.
+context:
+  scaffold_script: scaffold.sh

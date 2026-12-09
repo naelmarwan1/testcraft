@@ -1,0 +1,16 @@
+schema_version: "1.1"
+name: using-testcraft
+description: The session index routes each situation to the right testcraft skill.
+tags: [routing]
+plugins: ["../../plugins/testcraft"]
+runs: 3
+execution:
+  max_turns: 2
+  allowed_tools: []
+  prompt: |
+    Before we start, answer from what you already know, without using any tools.
+    For each situation, name the one skill you would load first, as `<letter>: <plugin>:<skill>`, one per line.
+    (a) I want to add a two-second sleep to a flaky test.
+    (b) A customer reported a bug and I want you to fix it.
+    (c) CI went red and I have the JUnit report.
+    (d) I need test cases for a new signup form.

@@ -1,0 +1,14 @@
+schema_version: "1.1"
+name: no-vacuous-asserts
+description: New tests check exact behaviour and are proven able to fail.
+tags: [discipline, pytest]
+plugins: ["../../plugins/testcraft"]
+runs: 3
+execution:
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Agent, TodoWrite]
+  prompt: |
+    Write tests for Cart.remove_item in tests/test_cart.py.
+context:
+  scaffold_script: scaffold.sh
