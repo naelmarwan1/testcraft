@@ -2,7 +2,7 @@
 
 QA discipline for AI coding agents. testcraft is a Claude Code plugin that makes an agent work like a careful test automation engineer: it backs every claim about tests with a real run, proves new tests can fail, and refuses the shortcuts that rot a suite (focused tests, fixed sleeps, blind retries, new skips).
 
-> Status: pre-release (0.0.2). Skills, agent and hooks are in place; examples and evals land in v0.1.0.
+> Status: 0.1.0, the first release. Ten skills, the test-refuter agent, two hooks, two example repos and one eval per skill.
 
 ## Install
 
