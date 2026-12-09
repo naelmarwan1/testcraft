@@ -58,7 +58,7 @@ testcraft/
   README.md  CHANGELOG.md  CONTRIBUTING.md  LICENSE (MIT)
 ```
 
-Install: `/plugin marketplace add <owner>/testcraft`, then `/plugin install testcraft@testcraft`.
+Install: `/plugin marketplace add naelmarwan1/testcraft`, then `/plugin install testcraft@testcraft`.
 
 Skills reference bundled files through `${CLAUDE_PLUGIN_ROOT}/...`. Anything a skill writes into the user's project goes under the project's `.qa/` folder, referenced relative to the project root.
 

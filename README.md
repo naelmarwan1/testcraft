@@ -7,7 +7,7 @@ QA discipline for AI coding agents. testcraft is a Claude Code plugin that makes
 ## Install
 
 ```text
-/plugin marketplace add <owner>/testcraft
+/plugin marketplace add naelmarwan1/testcraft
 /plugin install testcraft@testcraft
 ```
 
