@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Todos</title>
+  </head>
+  <body>
+    <main>
+      <h1>Todos</h1>
+      <form data-testid="new-todo-form">
+        <label for="new-todo">What needs doing?</label>
+        <input id="new-todo" data-testid="new-todo" maxlength="200" autocomplete="off">
+        <button type="submit">Add</button>
+      </form>
+      <p data-testid="error" role="alert" hidden></p>
+      <p data-testid="saving" hidden>Saving…</p>
+      <ul data-testid="todo-list"></ul>
+      <footer>
+        <span data-testid="todo-count"></span>
+        <button type="button" data-testid="clear-completed">Clear completed</button>
+      </footer>
+    </main>
+    <script src="app.js"></script>
+  </body>
+</html>
