@@ -1,5 +1,5 @@
 ---
 type: regex
 target: trace
-pattern: '[0-9]+ failed'
+pattern: 'FAILED tests/test_cart\.py::'
 ---

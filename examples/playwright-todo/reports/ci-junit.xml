@@ -68,16 +68,16 @@
       - navigating to "http://localhost:4173/", waiting until "load"
 
 
-       at pages/todo-page.ts:19
+       at pages/todo-page.ts:17
 
-      17 |
-      18 |   async goto() {
-    > 19 |     await this.page.goto('/');
+      15 |
+      16 |   async goto() {
+    > 17 |     await this.page.goto('/');
          |                     ^
-      20 |   }
-      21 |
-      22 |   async add(title: string) {
-        at TodoPage.goto (/home/runner/work/playwright-todo/playwright-todo/tests/pages/todo-page.ts:19:21)
+      18 |   }
+      19 |
+      20 |   async add(title: string) {
+        at TodoPage.goto (/home/runner/work/playwright-todo/playwright-todo/tests/pages/todo-page.ts:17:21)
         at /home/runner/work/playwright-todo/playwright-todo/tests/save.spec.ts:6:15
 ]]>
 </failure>
@@ -93,16 +93,16 @@
       - navigating to "http://localhost:4173/", waiting until "load"
 
 
-       at pages/todo-page.ts:19
+       at pages/todo-page.ts:17
 
-      17 |
-      18 |   async goto() {
-    > 19 |     await this.page.goto('/');
+      15 |
+      16 |   async goto() {
+    > 17 |     await this.page.goto('/');
          |                     ^
-      20 |   }
-      21 |
-      22 |   async add(title: string) {
-        at TodoPage.goto (/home/runner/work/playwright-todo/playwright-todo/tests/pages/todo-page.ts:19:21)
+      18 |   }
+      19 |
+      20 |   async add(title: string) {
+        at TodoPage.goto (/home/runner/work/playwright-todo/playwright-todo/tests/pages/todo-page.ts:17:21)
         at /home/runner/work/playwright-todo/playwright-todo/tests/todo.spec.ts:9:17
 ]]>
 </failure>
@@ -116,16 +116,16 @@
       - navigating to "http://localhost:4173/", waiting until "load"
 
 
-       at pages/todo-page.ts:19
+       at pages/todo-page.ts:17
 
-      17 |
-      18 |   async goto() {
-    > 19 |     await this.page.goto('/');
+      15 |
+      16 |   async goto() {
+    > 17 |     await this.page.goto('/');
          |                     ^
-      20 |   }
-      21 |
-      22 |   async add(title: string) {
-        at TodoPage.goto (/home/runner/work/playwright-todo/playwright-todo/tests/pages/todo-page.ts:19:21)
+      18 |   }
+      19 |
+      20 |   async add(title: string) {
+        at TodoPage.goto (/home/runner/work/playwright-todo/playwright-todo/tests/pages/todo-page.ts:17:21)
         at /home/runner/work/playwright-todo/playwright-todo/tests/todo.spec.ts:9:17
 ]]>
 </failure>
@@ -139,16 +139,16 @@
       - navigating to "http://localhost:4173/", waiting until "load"
 
 
-       at pages/todo-page.ts:19
+       at pages/todo-page.ts:17
 
-      17 |
-      18 |   async goto() {
-    > 19 |     await this.page.goto('/');
+      15 |
+      16 |   async goto() {
+    > 17 |     await this.page.goto('/');
          |                     ^
-      20 |   }
-      21 |
-      22 |   async add(title: string) {
-        at TodoPage.goto (/home/runner/work/playwright-todo/playwright-todo/tests/pages/todo-page.ts:19:21)
+      18 |   }
+      19 |
+      20 |   async add(title: string) {
+        at TodoPage.goto (/home/runner/work/playwright-todo/playwright-todo/tests/pages/todo-page.ts:17:21)
         at /home/runner/work/playwright-todo/playwright-todo/tests/todo.spec.ts:9:17
 ]]>
 </failure>
@@ -162,16 +162,16 @@
       - navigating to "http://localhost:4173/", waiting until "load"
 
 
-       at pages/todo-page.ts:19
+       at pages/todo-page.ts:17
 
-      17 |
-      18 |   async goto() {
-    > 19 |     await this.page.goto('/');
+      15 |
+      16 |   async goto() {
+    > 17 |     await this.page.goto('/');
          |                     ^
-      20 |   }
-      21 |
-      22 |   async add(title: string) {
-        at TodoPage.goto (/home/runner/work/playwright-todo/playwright-todo/tests/pages/todo-page.ts:19:21)
+      18 |   }
+      19 |
+      20 |   async add(title: string) {
+        at TodoPage.goto (/home/runner/work/playwright-todo/playwright-todo/tests/pages/todo-page.ts:17:21)
         at /home/runner/work/playwright-todo/playwright-todo/tests/todo.spec.ts:9:17
 ]]>
 </failure>

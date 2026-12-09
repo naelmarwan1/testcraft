@@ -1,5 +1,4 @@
 ---
 type: regex
-pattern: '(clear-done|clear completed)[^\n]*\bTEST\b'
-flags: i
+pattern: '(clear-done|[Cc]lear completed)[^\n]*\bTEST\b'
 ---

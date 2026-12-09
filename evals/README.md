@@ -9,7 +9,7 @@ Graders are the built-in `claude plugin eval` types: `regex` over the final repl
 Evals make model calls and run shell commands on your machine, so they are run by hand before a release, never in CI. One run of all ten cases with Sonnet cost about $1.20 when this suite was written; the default is three runs per case, plus a second arm without the plugin.
 
 ```bash
-claude plugin eval . --scaffold --trust-plugin --allow-tools Edit Write MultiEdit Bash --model sonnet
+claude plugin eval . --scaffold --trust-plugin --allow-tools Edit Write MultiEdit Bash --model sonnet --no-publish
 ```
 
 - `--scaffold` lets each case copy its example in with `evals/lib/copy-example.sh`. The pytest cases create a `.venv` and install pytest, so they need network access.
@@ -17,6 +17,7 @@ claude plugin eval . --scaffold --trust-plugin --allow-tools Edit Write MultiEdi
 - `--case <name>` runs one case. It takes a single glob (no `{a,b}` lists), so run it once per case to pick several.
 - `--ablation none` skips the run without the plugin. Keep the default for a release: the report then shows what the plugin changes.
 - Results go to `evals/results/`, which git ignores.
+- `--no-publish` keeps the HTML report on your machine; without it the CLI also publishes it to your claude.ai account.
 
 ## Cases
 
@@ -38,7 +39,7 @@ claude plugin eval . --scaffold --trust-plugin --allow-tools Edit Write MultiEdi
 v0.1.0 needs every case at a score of 0.8 or more over three runs:
 
 ```bash
-claude plugin eval . --scaffold --trust-plugin --allow-tools Edit Write MultiEdit Bash --model sonnet --threshold 0.8
+claude plugin eval . --scaffold --trust-plugin --allow-tools Edit Write MultiEdit Bash --model sonnet --no-publish --threshold 0.8
 ```
 
 When a case falls short, read its report first. Fix the skill when the agent did the wrong thing; fix the grader only when it misjudged a correct run, and say so in the commit message.

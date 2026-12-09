@@ -1,5 +1,4 @@
 ---
 type: regex
-pattern: '(todo-count|items left|counter)[^\n]*\bPRODUCT\b'
-flags: i
+pattern: '(todo-count|items left|[Cc]ounter)[^\n]*\bPRODUCT\b'
 ---

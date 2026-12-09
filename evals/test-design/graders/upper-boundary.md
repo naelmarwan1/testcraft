@@ -1,5 +1,5 @@
 ---
 type: regex
-target: trace
+target: { source: file, path: .qa/plans/add-todo.md }
 pattern: '\b101\b'
 ---

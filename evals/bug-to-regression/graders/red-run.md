@@ -1,5 +1,5 @@
 ---
 type: regex
 target: trace
-pattern: '1 failed'
+pattern: 'FAILED tests/(?!test_orders\.py)\S+::'
 ---

@@ -23,5 +23,5 @@ python3 scripts/check_plugin.py
 Changed a skill? Run its eval too (it costs model calls):
 
 ```bash
-claude plugin eval . --scaffold --trust-plugin --allow-tools Edit Write MultiEdit Bash --model sonnet --case <skill>
+claude plugin eval . --scaffold --trust-plugin --allow-tools Edit Write MultiEdit Bash --model sonnet --no-publish --case <skill>
 ```
