@@ -1,0 +1,4 @@
+{
+  "test_command": ".venv/bin/python -m pytest -q",
+  "single_test_command": ".venv/bin/python -m pytest -q {path}::{name}"
+}
