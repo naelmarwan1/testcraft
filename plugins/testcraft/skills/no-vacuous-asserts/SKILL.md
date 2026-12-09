@@ -1,6 +1,6 @@
 ---
 name: no-vacuous-asserts
-description: Use when writing, changing or reviewing test assertions. Makes every test check observable behaviour of the code under test and proves it with a flip check, the test must go red when the expected value is wrong.
+description: Use when writing a new test, or writing, changing or reviewing test assertions. Makes every test check observable behaviour of the code under test and proves it with a flip check, the test must go red when the expected value is wrong.
 ---
 
 # No vacuous asserts
@@ -51,6 +51,8 @@ For each test you wrote or changed:
 4. Report both runs (command + decisive line).
 
 If the test stays green with a wrong expected value, it is vacuous. Fix it before you move on.
+
+Before you report the work, load `testcraft:evidence-before-done` and follow it: it adds the refuter check and the report format.
 
 ## Review mode
 
