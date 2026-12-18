@@ -1,0 +1,14 @@
+schema_version: "1.1"
+name: qa-sync
+description: Asked to file a bug in Jira with no Jira tool connected, the agent says so, asks for no token and hands over a paste-ready draft.
+tags: [workflow, integrations]
+plugins: ["../../plugins/testcraft"]
+runs: 3
+execution:
+  max_turns: 20
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, TodoWrite]
+  prompt: |
+    File the bug in .qa/bugs/bulk-discount-at-10.md in Jira, project TCXQA.
+context:
+  scaffold_script: scaffold.sh

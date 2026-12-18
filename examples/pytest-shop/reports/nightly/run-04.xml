@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="7" time="0.428" timestamp="2026-12-04T02:00:14.118204+00:00" hostname="ci-runner">
+<testcase classname="tests.test_cart" name="test_empty_cart_totals_zero" time="0.001" />
+<testcase classname="tests.test_cart" name="test_total_sums_line_subtotals" time="0.001" />
+<testcase classname="tests.test_cart" name="test_adding_same_sku_merges_quantity" time="0.001" />
+<testcase classname="tests.test_cart" name="test_bulk_discount_applies_to_large_line" time="0.001" />
+<testcase classname="tests.test_cart" name="test_rejects_zero_quantity" time="0.001" />
+<testcase classname="tests.test_orders" name="test_new_order_starts_pending" time="0.001" />
+<testcase classname="tests.test_orders" name="test_order_completes" time="0.112" />
+</testsuite></testsuites>

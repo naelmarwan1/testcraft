@@ -49,6 +49,10 @@ class PytestShopTest(unittest.TestCase):
         for test_file in (SHOP / "tests").glob("test_*.py"):
             self.assertNotIn("remove_item", read(test_file))
 
+    def test_nightly_history_is_planted(self):
+        reports = sorted((SHOP / "reports" / "nightly").glob("run-*.xml"))
+        self.assertEqual([p.name for p in reports], [f"run-{i:02d}.xml" for i in range(1, 9)])
+
     def test_conftest_has_three_fixtures(self):
         self.assertEqual(read(SHOP / "tests" / "conftest.py").count("@pytest.fixture"), 3)
 

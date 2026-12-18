@@ -14,6 +14,7 @@ Read-only: never edit code or tests in this skill. The output is a diagnosis the
   python3 "${CLAUDE_PLUGIN_ROOT}/skills/triage-failure/scripts/signatures.py" --junit <report.xml> [<more.xml> ...]
   ```
 - **Other formats or a pasted log:** extract one `{"test": "...", "message": "..."}` object per failure into a JSON list, save it to a file from `mktemp`, outside the project, and run `signatures.py <file.json>`. `${CLAUDE_PLUGIN_ROOT}/skills/triage-failure/references/parsers.md` shows where each runner puts the test name and message, and how to produce JUnit XML.
+- **Report in CI:** fetch it with `${CLAUDE_PLUGIN_ROOT}/skills/triage-failure/references/ci-sources.md` (GitHub Actions, GitLab CI, Jenkins), then use it as above.
 - **No report yet:** get the command from `python3 "${CLAUDE_PLUGIN_ROOT}/lib/detect_stack.py"` and ask the user before running the suite.
 
 The script prints clusters, largest first: `signature`, `count`, `tests`.
@@ -47,4 +48,5 @@ Every label cites the **evidence line**: the exact error, stack frame or log lin
 
 - Next actions are concrete: a command to run, a file and line to change, or the bug to file with its one-line summary.
 - Cover every cluster. If there are too many, cover the largest and state how many clusters and failures remain.
-- When the user asks to keep the report, write it to `.qa/triage/<YYYY-MM-DD>.md`.
+- When the user asks to keep the report, write it to `.qa/triage/<YYYY-MM-DD>.md`. `testcraft:qa-sync` can file PRODUCT clusters to a tracker.
+- Several runs of the same suite and a test that passes in some of them: that is a flake question, `testcraft:detect-flake`.
