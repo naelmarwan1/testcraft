@@ -39,12 +39,105 @@ Workflows:
 
 Agent: `test-refuter` mutates the code under test to check that a test can actually fail, and always restores it.
 
+## How it fits together
+
+The session hook adds a short index to every session. The agent loads a rule skill before the matching action and a workflow skill when you ask for that work. Every skill gets the test commands from `lib/detect_stack.py` and writes its artifacts under `.qa/` in your repository.
+
+```mermaid
+flowchart TB
+  subgraph session["Claude Code session"]
+    start["SessionStart hook<br/>session_start.py"] -->|"injects"| index["using-testcraft index"]
+    index -->|"before an action"| rules["Rule skills<br/>evidence-before-done · no-vacuous-asserts<br/>no-sleep-no-retry · repro-first · reuse-first"]
+    index -->|"when you ask"| workflows["Workflow skills<br/>test-design · triage-failure · detect-flake<br/>locator-repair · coverage-gap · plan-to-tests<br/>bug-to-regression · qa-sync · qa-terse"]
+    rules --> refuter(["test-refuter agent"])
+    workflows --> refuter
+  end
+  rules --> stack["lib/detect_stack.py<br/>+ .qa/profile.json"]
+  workflows --> stack
+  workflows --> qa[(".qa/ plans · bugs · triage<br/>flake · coverage")]
+  edits["Edit / Write / MultiEdit"] --> guard["hooks/guard_tests.py"]
+  bash["Bash"] --> shell["hooks/guard_shell.py"]
+  guard --> stack
+  shell --> stack
+```
+
+How the workflows hand work to each other:
+
+```mermaid
+flowchart LR
+  feature["Feature or story"] --> design["test-design<br/>.qa/plans/"]
+  gaps["coverage-gap<br/>.qa/coverage/"] -->|"gaps to close"| design
+  design --> p2t["plan-to-tests"]
+  report["Bug report"] --> repro["repro-first"] --> b2r["bug-to-regression"]
+  ci["Red CI run"] --> triage["triage-failure"]
+  runs["Several runs"] --> flake["detect-flake"]
+  triage -->|"TEST: element not found"| loc["locator-repair"]
+  triage -->|"PRODUCT"| b2r
+  flake -->|"FLAKY"| nsnr["no-sleep-no-retry"]
+  flake -->|"BROKEN_SINCE"| triage
+  p2t -->|"BUG_FOUND"| note[".qa/bugs/ note"]
+  b2r --> note
+  note --> sync["qa-sync"]
+  triage -->|"PRODUCT clusters"| sync
+  flake -->|"FLAKY rows"| sync
+  p2t -.->|"High-risk cases"| refuter(["test-refuter"])
+  b2r -.-> refuter
+```
+
 ## What it does today
 
 - **Guard hook.** When the agent edits a test file, testcraft blocks newly added focused tests (`.only`, `fit`), fixed waits (`time.sleep`, `waitForTimeout`, `cy.wait(2000)`) and new skips (`@pytest.mark.skip`, `@Disabled`, `xit`). Lines that were already there are left alone. To keep a line on purpose, add a comment `testcraft: allow <reason>` on the same line.
 - **Shell edits too.** When a shell command (`sed`, a heredoc, a script) adds one of those lines to a test file, testcraft compares the test files before and after the command and tells the agent to undo it. It cannot stop the command, only report it right after.
 - **Integrations without tokens.** `qa-sync` and the CI reference use only what you already have connected: the `gh` or `glab` CLI signed in, or an MCP server for Jira or your test-management tool. testcraft never asks for, reads or stores a token, and shows every issue before filing it. With nothing connected, you get the text ready to paste. Set defaults under `integrations` in `.qa/profile.json`.
 - **Stack detection.** testcraft detects pytest, Jest, Vitest, Playwright, Cypress, JUnit, TestNG and Go tests from your repo's files. Override anything in `.qa/profile.json` (see `docs/profile-schema.json`).
+
+### Guard hooks
+
+```mermaid
+flowchart TD
+  edit["Edit / Write / MultiEdit"] --> testfile{"Test file?<br/>(test_globs)"}
+  testfile -->|"no"| allowed["Allowed"]
+  testfile -->|"yes"| added["Added lines only"]
+  added --> blocked{"Focused test, fixed wait<br/>or new skip?"}
+  blocked -->|"no"| allowed
+  blocked -->|"yes, with testcraft: allow reason"| allowed
+  blocked -->|"yes"| deny["Denied: the message names the line<br/>and the skill to load"]
+
+  bash["Bash command"] --> pre["pre: snapshot added lines of test files<br/>(git diff HEAD + untracked)"]
+  pre --> run["The command runs"]
+  run --> post["post: diff again"]
+  post --> head{"HEAD moved?"}
+  head -->|"yes: commit, reset, checkout"| skipped["Not checked"]
+  head -->|"no"| fresh{"Blocked lines new<br/>since the snapshot?"}
+  fresh -->|"no"| quiet["Nothing to report"]
+  fresh -->|"yes"| undo["Agent told to undo them"]
+```
+
+Both hooks fail open: an internal error, a missing `python3` or a folder that is not a git repository never blocks your work. `"guard": {"enabled": false}` in `.qa/profile.json` turns both off.
+
+### Integrations
+
+```mermaid
+flowchart LR
+  subgraph outbound["Out: qa-sync"]
+    artifact[".qa/ bug · triage · flake<br/>plan · results"] --> target["Target from .qa/profile.json<br/>integrations, or ask"]
+    target --> connected{"Connected MCP tool<br/>or signed-in CLI?"}
+    connected -->|"no"| notconn["NOT_CONNECTED<br/>paste-ready draft"]
+    connected -->|"yes"| dupe{"Duplicate found?"}
+    dupe -->|"yes"| comment["Draft a comment"]
+    dupe -->|"no"| issue["Draft a new item"]
+    comment --> yes{"You say yes?"}
+    issue --> yes
+    yes -->|"no"| declined["DECLINED"]
+    yes -->|"yes"| filed["FILED or UPDATED<br/>Tracker: key written back"]
+  end
+  subgraph inbound["In: CI reports"]
+    gh["gh run download"] --> tmp["mktemp folder<br/>outside the project"]
+    gl["glab job artifact"] --> tmp
+    jenkins["Jenkins MCP tool"] --> tmp
+    tmp --> readers["triage-failure<br/>detect-flake"]
+  end
+```
 
 ## Try it on the examples
 
