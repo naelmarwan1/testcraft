@@ -17,6 +17,19 @@
         "allow_patterns": {"type": "array", "items": {"type": "string", "format": "regex"}, "default": []}
       },
       "additionalProperties": false
+    },
+    "integrations": {
+      "type": "object",
+      "description": "Where testcraft:qa-sync files artifacts and where CI reports come from. testcraft uses the CLI or MCP tool you already have connected; it never stores tokens.",
+      "properties": {
+        "issues": {"type": "string", "description": "Issue tracker for bugs and flaky tests.", "examples": ["github", "jira"]},
+        "issues_project": {"type": "string", "description": "GitHub owner/repo or Jira project key.", "examples": ["acme/shop", "SHOP"]},
+        "test_management": {"type": "string", "description": "Test-management tool for plans and results.", "examples": ["testrail", "xray", "zephyr", "qase"]},
+        "test_project": {"type": "string", "description": "Project, suite or folder id in the test-management tool."},
+        "ci": {"type": "string", "description": "Where CI reports come from.", "examples": ["github", "gitlab", "jenkins"]},
+        "labels": {"type": "array", "items": {"type": "string"}, "description": "Labels added to every filed issue.", "default": []}
+      },
+      "additionalProperties": false
     }
   },
   "additionalProperties": true

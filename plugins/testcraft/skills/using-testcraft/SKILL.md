@@ -25,7 +25,12 @@ Writing a new test usually takes three: `reuse-first` before the code, `no-vacuo
 |---|---|
 | test cases or a test plan for a feature, story or API | `testcraft:test-design` |
 | to know why tests failed (report, log, CI output) | `testcraft:triage-failure` |
+| to know which tests are flaky, or why one fails now and then | `testcraft:detect-flake` |
+| a UI test fixed that cannot find an element | `testcraft:locator-repair` |
+| to know what is untested or how well something is covered | `testcraft:coverage-gap` |
+| a plan or a whole feature turned into tests | `testcraft:plan-to-tests` |
 | a failing test that captures a bug | `testcraft:bug-to-regression` |
+| a bug, plan or result filed to GitHub, Jira or a test-management tool | `testcraft:qa-sync` |
 | terse PASS/FAIL result tables | `testcraft:qa-terse` |
 
 ## Stack facts
@@ -40,7 +45,7 @@ If `framework` is `unknown` or `test_command` is null, ask the user once for the
 
 ## The guard hook
 
-testcraft blocks newly added focused tests, fixed waits and skips in test files. When it blocks an edit:
+testcraft blocks newly added focused tests, fixed waits and skips in test files, and reports the ones a shell command adds. When it does:
 - Do not route around it (another sleep function, a shell edit, renaming). Load the skill the message names and fix the cause.
 - Add `testcraft: allow <reason>` on the line only when the construct is the point of the test or a testcraft reference prescribes it (the waits.md polling helper), and tell the user you did.
 

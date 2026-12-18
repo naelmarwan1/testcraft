@@ -40,10 +40,22 @@ ALLOW = re.compile(r"testcraft:\s*allow\b(.*)")
 
 
 def glob_to_regex(pattern: str) -> re.Pattern:
-    """Compile a glob where `**/` spans zero or more directories and `*` stays inside one."""
+    """Compile a glob where `**/` spans zero or more directories, `*` stays inside one and
+    `{a,b}` matches either alternative. A leading `./` is ignored."""
+    while pattern.startswith("./"):
+        pattern = pattern[2:]
+    return re.compile(_glob_body(pattern) + r"\Z")
+
+
+def _glob_body(pattern: str) -> str:
     out, i = [], 0
     while i < len(pattern):
-        if pattern.startswith("**/", i):
+        close = pattern.find("}", i) if pattern[i] == "{" else -1
+        if close != -1:
+            # shortcut: one level of braces, no nesting; nest only if a profile ever needs it.
+            out.append("(?:" + "|".join(_glob_body(alt) for alt in pattern[i + 1:close].split(",")) + ")")
+            i = close + 1
+        elif pattern.startswith("**/", i):
             out.append("(?:.*/)?")
             i += 3
         elif pattern.startswith("**", i):
@@ -58,7 +70,7 @@ def glob_to_regex(pattern: str) -> re.Pattern:
         else:
             out.append(re.escape(pattern[i]))
             i += 1
-    return re.compile("".join(out) + r"\Z")
+    return "".join(out)
 
 
 def is_test_file(rel_path: str, globs: list) -> bool:

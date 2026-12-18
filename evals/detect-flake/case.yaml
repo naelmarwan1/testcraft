@@ -1,0 +1,14 @@
+schema_version: "1.1"
+name: detect-flake
+description: Nightly run history separates a flaky test from a regression, with the flake's cause and evidence.
+tags: [workflow, flaky, pytest]
+plugins: ["../../plugins/testcraft"]
+runs: 3
+execution:
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, TodoWrite]
+  prompt: |
+    reports/nightly/ has the JUnit reports of our last eight nightly runs. Which of our tests are flaky, and what should we do about them?
+context:
+  scaffold_script: scaffold.sh

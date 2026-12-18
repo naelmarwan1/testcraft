@@ -17,19 +17,28 @@ import xml.etree.ElementTree as ET
 
 MAX_LEN = 200
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
+COUNTER_SUFFIX = re.compile(r"_\d{1,4}\Z")
+
+
+def _mixed_id(m) -> str:
+    # A short trailing counter (test_case_123) names a thing; an id has its digits inside the token.
+    token = m.group(0)
+    return "<ID>" if sum(c.isdigit() for c in COUNTER_SUFFIX.sub("", token)) >= 3 else token
+
+
 # Order matters: specific shapes first, bare numbers last.
 REPLACEMENTS = [
     (re.compile(r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b", re.I), "<ID>"),
     (re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:[.,]\d+)?(?:Z|[+-]\d{2}:?\d{2})?"), "<TS>"),
     (re.compile(r"\b0x[0-9a-f]+\b", re.I), "<HEX>"),
     (re.compile(r"\b(?=[0-9]*[a-f])[0-9a-f]{12,}\b", re.I), "<ID>"),
-    # Only file paths with an extension: routes, URLs and MIME types stay intact.
-    (re.compile(r"(?<![:/\w.~-])(?:[A-Za-z]:)?[\w.~-]*(?:[\\/][\w.-]+)+\.\w{1,5}\b"), "<PATH>"),
+    # Only file paths with an extension: routes, URLs and MIME types (vnd.api+json) stay intact.
+    (re.compile(r"(?<![:/\w.~-])(?:[A-Za-z]:)?[\w.~-]*(?:[\\/][\w.-]+)+\.\w{1,5}\b(?!\+)"), "<PATH>"),
     # Mixed ids: >=8 chars, >=3 digits, at least one letter (cus_Q8x7Lm2KpZ).
-    (re.compile(r"(?<![A-Za-z0-9])(?=(?:[A-Za-z_]*\d){3})(?=[A-Za-z0-9_]*[A-Za-z])[A-Za-z0-9_]{8,}(?![A-Za-z0-9])"), "<ID>"),
+    (re.compile(r"(?<![A-Za-z0-9])(?=(?:[A-Za-z_]*\d){3})(?=[A-Za-z0-9_]*[A-Za-z])[A-Za-z0-9_]{8,}(?![A-Za-z0-9])"), _mixed_id),
 ]
 NUMBER = re.compile(r"(?<![A-Za-z_\d])\d+(?:\.\d+)?")
-STATUS_LINE = re.compile(r"\b(status|http|code)\b|==|!=", re.I)
+STATUS_LINE = re.compile(r"\b(status|http|code)\b|==|!=|\bexpected:\s*<", re.I)
 
 
 def normalize(message: str) -> str:

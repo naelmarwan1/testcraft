@@ -13,8 +13,10 @@ INDEX = "using-testcraft"
 EXPECTED = {
     INDEX, "evidence-before-done", "no-vacuous-asserts", "no-sleep-no-retry", "repro-first",
     "reuse-first", "test-design", "triage-failure", "bug-to-regression", "qa-terse",
+    "detect-flake", "locator-repair", "coverage-gap", "plan-to-tests", "qa-sync",
 }
-NEEDS_STACK_FACTS = {"evidence-before-done", "no-vacuous-asserts", "no-sleep-no-retry", "bug-to-regression", "triage-failure"}
+NEEDS_STACK_FACTS = {"evidence-before-done", "no-vacuous-asserts", "no-sleep-no-retry", "bug-to-regression", "triage-failure",
+                     "detect-flake", "locator-repair", "coverage-gap", "plan-to-tests", "qa-sync"}
 
 
 def skill_text(name):
@@ -62,9 +64,14 @@ class SkillsTest(unittest.TestCase):
             self.assertIn(verdict, text)
 
     def test_skills_that_verify_tests_call_the_refuter(self):
-        for name in ("evidence-before-done", "bug-to-regression"):
+        for name in ("evidence-before-done", "bug-to-regression", "plan-to-tests"):
             with self.subTest(skill=name):
                 self.assertIn("testcraft:test-refuter", skill_text(name))
+
+    def test_integration_skills_never_handle_credentials(self):
+        text = skill_text("qa-sync") + (PLUGIN / "skills" / "triage-failure" / "references" / "ci-sources.md").read_text(encoding="utf-8")
+        self.assertIn("Never ask for", text)
+        self.assertIn("NOT_CONNECTED", skill_text("qa-sync"))
 
     def test_session_hook_injects_the_real_index(self):
         output = session_start.build_output(session_start.SKILL)

@@ -49,6 +49,7 @@ ALL_TEST_GLOBS = list(dict.fromkeys(g for spec in FRAMEWORKS.values() for g in s
 FIELDS = ("framework", "language", "test_command", "single_test_command", "test_globs")
 STRING_FIELDS = FIELDS[:4]
 GUARD_KEYS = ("enabled", "extra_block_patterns", "allow_patterns")
+INTEGRATION_KEYS = ("issues", "issues_project", "test_management", "test_project", "ci", "labels")
 
 
 def _read(path: Path) -> str:
@@ -69,14 +70,17 @@ def _package_json(root: Path) -> dict:
         return {}
 
 
+def _java_build(root: Path) -> str:
+    return (_read(root / "pom.xml") + _read(root / "build.gradle") + _read(root / "build.gradle.kts")).lower()
+
+
 def detect_frameworks(root: Path) -> list:
     """Return every framework found under root, in priority order."""
     pkg = _package_json(root)
     deps = {**_as_dict(pkg.get("dependencies")), **_as_dict(pkg.get("devDependencies"))}
     python_config = (_read(root / "pyproject.toml") + _read(root / "setup.cfg")
                      + "".join(_read(p) for p in root.glob("requirements*.txt")))
-    java_build = (_read(root / "pom.xml") + _read(root / "build.gradle")
-                  + _read(root / "build.gradle.kts")).lower()
+    java_build = _java_build(root)
     found = set()
     if "@playwright/test" in deps or any(root.glob("playwright.config.*")):
         found.add("playwright")
@@ -106,6 +110,8 @@ def _detected(root: Path, found: list) -> dict:
         script = str(_as_dict(_package_json(root).get("scripts")).get("test", ""))
         if primary in script:
             test_command = "npm test"
+    elif primary in ("testng", "junit") and "kotlin" in _java_build(root):
+        language = "kotlin"  # the Kotlin Gradle/Maven plugin is named in the build
     else:
         language = LANGUAGES[primary]
     if primary in ("testng", "junit") and not (root / "pom.xml").exists():
@@ -141,6 +147,17 @@ def _profile_problem(data) -> str | None:
                 re.compile(pattern)
             except re.error:
                 return f"guard.{key} has an invalid regex: {pattern!r}"
+    integrations = data.get("integrations", {})
+    if not isinstance(integrations, dict):
+        return "integrations must be an object"
+    for key, value in integrations.items():
+        if key not in INTEGRATION_KEYS:
+            return f"integrations has unknown key {key!r}"
+        if key == "labels":
+            if not (isinstance(value, list) and all(isinstance(v, str) for v in value)):
+                return "integrations.labels must be a list of strings"
+        elif not isinstance(value, str):
+            return f"integrations.{key} must be a string"
     return None
 
 
@@ -177,6 +194,7 @@ def detect(root) -> dict:
     result["also"] = found[1:]
     result["guard"] = {"enabled": True, "extra_block_patterns": [], "allow_patterns": [],
                        **profile.get("guard", {})}
+    result["integrations"] = profile.get("integrations", {})
     result["source"] = source
     return result
 

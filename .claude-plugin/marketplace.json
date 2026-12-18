@@ -8,7 +8,7 @@
     {
       "name": "testcraft",
       "source": "./plugins/testcraft",
-      "description": "QA discipline for AI coding agents: evidence before done, no vacuous asserts, no sleeps or blind retries, reproduce first, reuse first, plus test design, failure triage and bug-to-regression workflows.",
+      "description": "QA discipline for AI coding agents: evidence before done, no vacuous asserts, no sleeps or blind retries, reproduce first, reuse first, plus workflows for test design, failure triage, flaky tests, locator repair, coverage gaps, plan automation, bug-to-regression and filing to GitHub, Jira or test management.",
       "category": "testing"
     }
   ]

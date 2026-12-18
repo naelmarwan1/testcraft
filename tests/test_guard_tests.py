@@ -33,6 +33,23 @@ class GlobTest(unittest.TestCase):
         self.assertFalse(rx.match("src/main/java/FooTest.java"))
 
 
+    def test_braces_match_either_alternative(self):
+        rx = guard_tests.glob_to_regex("tests/**/*.{spec,test}.ts")
+        self.assertTrue(rx.match("tests/a.spec.ts"))
+        self.assertTrue(rx.match("tests/e2e/a.test.ts"))
+        self.assertFalse(rx.match("tests/a.page.ts"))
+
+    def test_braces_hold_globs(self):
+        rx = guard_tests.glob_to_regex("{tests,e2e/**}/*_test.go")
+        self.assertTrue(rx.match("tests/a_test.go"))
+        self.assertTrue(rx.match("e2e/x/y/a_test.go"))
+        self.assertFalse(rx.match("src/a_test.go"))
+
+    def test_leading_dot_slash_is_ignored(self):
+        rx = guard_tests.glob_to_regex("./tests/test_*.py")
+        self.assertTrue(rx.match("tests/test_a.py"))
+
+
 class AddedLinesTest(unittest.TestCase):
     def test_edit_reports_only_new_lines_with_file_line_numbers(self):
         current = "import time\n\ndef test_a():\n    assert f() == 1\n"

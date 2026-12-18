@@ -94,6 +94,21 @@ class DetectStackTest(unittest.TestCase):
         self.assertEqual(result["test_command"], "./gradlew test")
         self.assertEqual(result["single_test_command"], "./gradlew test --tests {name}")
 
+    def test_gradle_kotlin(self):
+        self.write("build.gradle.kts", 'plugins { kotlin("jvm") version "2.1.0" }\n'
+                   'testImplementation("org.junit.jupiter:junit-jupiter:5.11.0")\n')
+        result = detect_stack.detect(self.root)
+        self.assertEqual(result["framework"], "junit")
+        self.assertEqual(result["language"], "kotlin")
+
+    def test_maven_kotlin(self):
+        self.write("pom.xml", "<artifactId>kotlin-maven-plugin</artifactId><artifactId>junit-jupiter</artifactId>")
+        self.assertEqual(detect_stack.detect(self.root)["language"], "kotlin")
+
+    def test_gradle_kts_java_stays_java(self):
+        self.write("build.gradle.kts", 'plugins { java }\ntestImplementation("org.junit.jupiter:junit-jupiter:5.11.0")\n')
+        self.assertEqual(detect_stack.detect(self.root)["language"], "java")
+
     def test_go(self):
         self.write("go.mod", "module example.com/shop\n")
         result = detect_stack.detect(self.root)
@@ -151,6 +166,24 @@ class DetectStackTest(unittest.TestCase):
         result, err = self.detect_quietly()
         self.assertEqual(result["guard"]["allow_patterns"], [])
         self.assertIn("guard.allow_patterns", err)
+
+    def test_profile_integrations_pass_through(self):
+        block = {"issues": "github", "issues_project": "acme/shop", "ci": "gitlab", "labels": ["qa", "flaky"]}
+        self.write_json(".qa/profile.json", {"integrations": block})
+        self.assertEqual(detect_stack.detect(self.root)["integrations"], block)
+
+    def test_integrations_default_empty(self):
+        self.assertEqual(detect_stack.detect(self.root)["integrations"], {})
+
+    def test_bad_integrations_are_ignored_with_warning(self):
+        for block, problem in (({"tracker": "jira"}, "unknown key"), ({"labels": "qa"}, "labels must be"),
+                               ({"issues": 1}, "issues must be a string"), ([], "must be an object")):
+            with self.subTest(block=block):
+                self.write_json(".qa/profile.json", {"test_command": "x", "integrations": block})
+                result, err = self.detect_quietly()
+                self.assertIn(problem, err)
+                self.assertEqual(result["integrations"], {})
+                self.assertNotEqual(result["test_command"], "x")
 
     def test_all_test_globs_has_no_duplicates(self):
         globs = detect_stack.ALL_TEST_GLOBS

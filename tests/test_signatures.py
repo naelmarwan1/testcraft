@@ -74,6 +74,22 @@ class NormalizeTest(unittest.TestCase):
         self.assertIn("opentest4j", n("org.opentest4j.AssertionFailedError: x"))
         self.assertIn("Base64Encoder", n("Base64Encoder failed"))
 
+    def test_counter_suffix_is_not_an_id(self):
+        n = signatures.normalize
+        self.assertEqual(n("fixture test_case_123 missing"), "fixture test_case_123 missing")
+        self.assertNotEqual(n("fixture test_case_123 missing"), n("fixture test_case_456 missing"))
+        self.assertEqual(n("order_12345678 not found"), n("order_87654321 not found"))
+
+    def test_mime_type_with_plus_is_not_a_path(self):
+        n = signatures.normalize
+        self.assertIn("application/vnd.api+json", n("expected application/vnd.api+json got text/html"))
+        self.assertNotEqual(n("expected application/vnd.api+json"), n("expected application/hal+json"))
+
+    def test_junit_expected_but_was_keeps_status_codes(self):
+        n = signatures.normalize
+        self.assertNotEqual(n("expected:<200> but was:<500>"), n("expected:<200> but was:<404>"))
+        self.assertEqual(n("expected:<3> but was:<4>"), n("expected:<5> but was:<9>"))
+
     def test_http_status_codes_kept(self):
         n = signatures.normalize
         self.assertNotEqual(n("AssertionError: assert 404 == 200"), n("AssertionError: assert 500 == 200"))
