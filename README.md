@@ -64,7 +64,7 @@ flowchart TB
 How the workflows hand work to each other:
 
 ```mermaid
-flowchart LR
+flowchart TD
   feature["Feature or story"] --> design["test-design<br/>.qa/plans/"]
   gaps["coverage-gap<br/>.qa/coverage/"] -->|"gaps to close"| design
   design --> p2t["plan-to-tests"]
@@ -118,8 +118,9 @@ Both hooks fail open: an internal error, a missing `python3` or a folder that is
 ### Integrations
 
 ```mermaid
-flowchart LR
+flowchart TB
   subgraph outbound["Out: qa-sync"]
+    direction TB
     artifact[".qa/ bug · triage · flake<br/>plan · results"] --> target["Target from .qa/profile.json<br/>integrations, or ask"]
     target --> connected{"Connected MCP tool<br/>or signed-in CLI?"}
     connected -->|"no"| notconn["NOT_CONNECTED<br/>paste-ready draft"]
@@ -132,6 +133,7 @@ flowchart LR
     yes -->|"yes"| filed["FILED or UPDATED<br/>Tracker: key written back"]
   end
   subgraph inbound["In: CI reports"]
+    direction TB
     gh["gh run download"] --> tmp["mktemp folder<br/>outside the project"]
     gl["glab job artifact"] --> tmp
     jenkins["Jenkins MCP tool"] --> tmp
